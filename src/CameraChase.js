@@ -1,0 +1,40 @@
+var racer = racer || {};
+
+racer.CameraChase = function(opts)
+{
+	this.dir = new THREE.Vector3(0,0,1);
+	this.up = new THREE.Vector3(0,1,0);
+	this.target = new THREE.Vector3();
+	this.speedOffset = 0;
+	this.speedOffsetMax = 10;
+
+	this.camera = opts.camera;
+	this.targetObject = opts.target;
+	this.cameraCube = opts.cameraCube == undefined ? null : opts.cameraCube;
+
+	this.yoffset = opts.yoffset == undefined ? 8.0 : opts.yoffset;
+	this.zoffset = opts.zoffset == undefined ? 10.0 : opts.zoffset;
+	this.viewOffset = opts.viewOffset == undefined ? 10.0 : opts.viewOffset;
+}
+
+racer.CameraChase.prototype.update = function(dt, ratio)
+{
+	this.dir.set(0,0,1);
+	this.up.set(0,1,0);
+
+	this.targetObject.matrix.rotateAxis(this.up);
+	this.targetObject.matrix.rotateAxis(this.dir);
+
+	this.speedOffset += (this.speedOffsetMax*ratio - this.speedOffset) * Math.min(1, 0.3*dt);
+
+	this.target.copy(this.targetObject.position);
+	this.target.subSelf(this.dir.multiplyScalar(this.zoffset + this.speedOffset));
+	this.target.addSelf(this.up.multiplyScalar(this.yoffset));
+	this.target.y += -this.up.y + this.yoffset;
+	this.camera.position.copy(this.target);
+	
+	this.camera.lookAt(this.dir.normalize().multiplyScalar(this.viewOffset).addSelf(this.targetObject.position));
+
+	if(this.cameraCube != null)
+		this.cameraCube.rotation.copy(this.camera.rotation);
+}

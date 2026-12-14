@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Skyferro</title>
+    <meta charset="utf-8">
+    <meta name="description" content="Skyferro is a fast, futuristic 3D racing game that runs in your browser.">
+    <link rel="icon" href="favicon.png" type="image/png">
+    <meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
+    <link rel="stylesheet" href="css/fonts.css">
+    <link rel="stylesheet" href="css/multi.css">
+  </head>
+
+  <body>
+    <div id="step-1">
+      <div id="global"></div>
+      <div id="title"></div>
+      <div id="menucontainer">
+        <div id="menu">
+          <div id="start">Start</div>
+          <div id="s-controlType"></div>
+          <div id="s-quality"></div>
+          <div id="s-hud"></div>
+          <div id="s-godmode" style="display: none"></div>
+          <div id="s-licenses">Licenses</div>
+        </div>
+      </div>
+    </div>
+    <div id="step-2" style="display: none">
+      <div>Click/Touch to continue.</div>
+    </div>
+    <div id="step-3" style="display: none">
+      <div id="progressbar"></div>
+    </div>
+    <div id="step-4" style="display: none">
+      <div id="overlay"></div>
+      <div id="main"></div>
+    </div>
+    <div id="step-5" style="display: none">
+      <div id="time"></div>
+      <div>Click/Touch to continue.</div>
+    </div>
+    <div id="licenses" style="display: none">
+      <pre id="licenses-text"></pre>
+      <h4>Click anywhere to continue.</h4>
+    </div>
+
+    <script src="libs/three.min.js"></script>
+    <script src="libs/ShaderExtras.js"></script>
+    <script src="libs/postprocessing/EffectComposer.js"></script>
+    <script src="libs/postprocessing/RenderPass.js"></script>
+    <script src="libs/postprocessing/BloomPass.js"></script>
+    <script src="libs/postprocessing/ShaderPass.js"></script>
+
+    <script src="src/controllers/TouchController.js"></script>
+    <script src="src/controllers/GamepadController.js"></script>
+
+    <script src="src/Timer.js"></script>
+    <script src="src/ImageData.js"></script>
+    <script src="src/Utils.js"></script>
+    <script src="src/Audio.js"></script>
+
+    <script src="src/RenderManager.js"></script>
+    <script src="src/Shaders.js"></script>
+    <script src="src/Particles.js"></script>
+    <script src="src/Loader.js"></script>
+
+    <script src="src/HUD.js"></script>
+    <script src="src/ShipControls.js"></script>
+    <script src="src/ShipEffects.js"></script>
+    <script src="src/CameraChase.js"></script>
+    <script src="src/Gameplay.js"></script>
+    <script src="src/tracks/Cityscape.js"></script>
+    <script src="src/Game.js"></script>
+
+    <script src="src/main.js"></script>
+  </body>
+</html>
