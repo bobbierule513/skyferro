@@ -165,34 +165,6 @@ canvas {
   font-size: 4em
 }
 
-#licenses {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 9999;
-  background: black;
-  overflow-y: auto;
-  text-align: center;
-  color: white;
-  font-size: 1.1em;
-  padding: 40px 20px;
-}
-
-#licenses-text {
-  font-family: monospace;
-  text-align: left;
-  white-space: pre-wrap;
-  max-width: 900px;
-  margin: auto;
-}
-
-#licenses h4 {
-  color: #555;
-  font-size: 1.2em;
-}
-
 #company {
   position: absolute;
   right: 24px;
@@ -218,19 +190,6 @@ canvas {
   margin: 40px auto 20px;
 }
 
-#company-notice {
-  display: block;
-  width: fit-content;
-  margin: 0 auto 40px;
-  color: white;
-  font-size: 1.4em;
-  text-decoration: none;
-}
-
-#company-notice p {
-  margin: 0.2em 0;
-}
-
 @media (max-width: 700px), (max-height: 480px) {
   #company {
     right: 10px;
@@ -240,5 +199,176 @@ canvas {
 
   #company img {
     width: 120px;
+  }
+}
+
+/* Licenses page */
+#licenses {
+  position: absolute;
+  inset: 0;
+  z-index: 9999;
+  overflow-y: auto;
+  background: url('bg.jpg') no-repeat center center fixed;
+  background-size: cover;
+  color: #33475b;
+  font-family: 'Helvetica Neue', arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.lic-page {
+  box-sizing: border-box;
+  max-width: 960px;
+  margin: auto;
+  padding: 48px 24px 64px;
+}
+
+.lic-page h1, .lic-page h2, .lic-page h3, .lic-page dt, .lic-product, #licenses-back {
+  font-family: 'BebasNeueRegular', arial, sans-serif;
+  font-weight: normal;
+  text-transform: uppercase;
+}
+
+.lic-page a {
+  color: #1f6f9c;
+}
+
+.lic-hero {
+  text-align: center;
+  padding: 28px 20px;
+  background: linear-gradient(to right, rgba(255,255,255,0) 0%, rgba(255,255,255,0.85) 25%, rgba(255,255,255,0.85) 75%, rgba(255,255,255,0) 100%);
+}
+
+.lic-hero img {
+  width: 250px;
+  max-width: 80%;
+}
+
+.lic-hero h1 {
+  margin: 18px 0 0;
+  font-size: 5.5em;
+  line-height: 0.95;
+  transform: skewY(-4deg);
+  background: linear-gradient(#faa05a, #f54b28);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.lic-hero p {
+  margin: 6px 0 0;
+}
+
+.lic-hero .lic-product {
+  margin-top: 14px;
+  font-size: 1.7em;
+  color: #24506c;
+}
+
+.lic-page h2 {
+  margin: 36px 0 14px;
+  text-align: center;
+  padding: 6px 0 2px;
+  font-size: 1.9em;
+  color: #24506c;
+  background: linear-gradient(to right, rgba(255,255,255,0) 15%, rgba(255,255,255,0.85) 40%, rgba(255,255,255,0.85) 60%, rgba(255,255,255,0) 85%);
+}
+
+.lic-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.lic-wide {
+  grid-column: 1 / -1;
+}
+
+.lic-card {
+  padding: 22px 28px 20px;
+  background: linear-gradient(135deg, #f66439 0 26px, rgba(255,255,255,0.9) 26px);
+  clip-path: polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px);
+}
+
+.lic-card h3 {
+  margin: 0 0 8px 14px;
+  font-size: 1.8em;
+  line-height: 1;
+  color: #d9481f;
+}
+
+.lic-card dl {
+  margin: 0;
+}
+
+.lic-wide dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 48px;
+}
+
+.lic-card dl div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(65,144,187,0.3);
+}
+
+.lic-card dt {
+  font-size: 1.25em;
+  color: #24506c;
+}
+
+.lic-card dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.lic-card i {
+  display: block;
+  font-style: normal;
+  font-size: 0.85em;
+}
+
+.lic-card p {
+  margin: 12px 0 0;
+  font-size: 0.9em;
+}
+
+#licenses-back {
+  display: block;
+  margin: 34px auto 0;
+  padding: 10px 44px 8px;
+  border: 0;
+  background: #d9481f;
+  color: white;
+  font-size: 1.8em;
+  cursor: pointer;
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  transition: background 0.2s;
+}
+
+#licenses-back:hover, #licenses-back:focus-visible {
+  background: #24506c;
+}
+
+@media (max-width: 700px) {
+  .lic-page {
+    padding: 24px 14px 40px;
+  }
+
+  .lic-grid, .lic-wide dl {
+    grid-template-columns: 1fr;
+  }
+
+  .lic-hero h1 {
+    font-size: 4em;
+  }
+
+  .lic-card {
+    padding: 20px 18px 18px;
   }
 }

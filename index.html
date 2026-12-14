@@ -45,15 +45,47 @@
       <div>Click/Touch to continue.</div>
       <img class="company-logo" src="css/company-logo-white.svg" alt="CareerNetwork.co">
     </div>
+    <!-- Player-facing version of CREDITS.md: keep the two in step. -->
     <div id="licenses" style="display: none">
-      <a id="company-notice" href="https://careernetwork.co/" target="_blank" rel="noopener">
-        <img class="company-logo" src="css/company-logo-white.svg" alt="CareerNetwork.co">
-        <p>Skyferro is a Career Network product.</p>
-        <p>&copy; 2026 CareerNetwork.co. All rights reserved.</p>
-        <p>careernetwork.co</p>
-      </a>
-      <pre id="licenses-text"></pre>
-      <h4>Click anywhere to continue.</h4>
+      <div class="lic-page">
+        <header class="lic-hero">
+          <a href="https://careernetwork.co/" target="_blank" rel="noopener"><img src="css/company-logo.svg" alt="CareerNetwork.co"></a>
+          <h1>Skyferro</h1>
+          <p class="lic-product">A Career Network product</p>
+          <p>&copy; 2026 CareerNetwork.co. All rights reserved.</p>
+        </header>
+
+        <h2>Made with the work of</h2>
+        <div class="lic-grid">
+          <section class="lic-card">
+            <h3>Ship</h3>
+            <dl>
+              <div><dt><a href="https://sketchfab.com/3d-models/racing-ship-7cd18154a5f947ce88e919868e415ce8" target="_blank" rel="noopener">Racing ship</a></dt><dd>pedrolopezgarcia <i><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></i></dd></div>
+            </dl>
+            <p>Converted, rescaled and retextured for this game.</p>
+          </section>
+          <section class="lic-card">
+            <h3>Track and lettering</h3>
+            <dl>
+              <div><dt>Track texture</dt><dd>Nobiax</dd></div>
+              <div><dt>Bebas Neue font</dt><dd>&copy; 2010 Ryoichi Tsunekawa</dd></div>
+            </dl>
+          </section>
+          <section class="lic-card lic-wide">
+            <h3>Sound</h3>
+            <dl>
+              <div><dt>Boost</dt><dd>IFartInUrGeneralDirection <i><a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a></i></dd></div>
+              <div><dt>Wind</dt><dd>kangaroovindaloo <i><a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a></i></dd></div>
+              <div><dt>Explosion</dt><dd>beman87 <i><a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a></i></dd></div>
+              <div><dt>Crash</dt><dd>qubodup <i>Public domain</i></dd></div>
+              <div><dt>Music</dt><dd>mu6k <i>Public domain</i></dd></div>
+            </dl>
+            <p>Wind, explosion and music edited by Licson. Converted to OGG by baleboy.</p>
+          </section>
+        </div>
+
+        <button id="licenses-back" type="button">Back to menu</button>
+      </div>
     </div>
 
     <script src="libs/three.min.js"></script>

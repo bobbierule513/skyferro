@@ -92,29 +92,25 @@
 		window.location.reload();
 	};
 
-	$('s-licenses').onclick = function()
-	{
-		fetch('CREDITS.md')
-			.then(function(response) { return response.text(); })
-			.then(function(text)
-			{
-				$('licenses-text').textContent = text;
-				hide('step-1');
-				show('licenses');
-			});
-	};
-
-	// Opening the company site should not also close the page.
-	$('company-notice').onclick = function(event)
-	{
-		event.stopPropagation();
-	};
-
-	$('licenses').onclick = function()
+	function closeLicenses()
 	{
 		hide('licenses');
 		show('step-1');
+	}
+
+	$('s-licenses').onclick = function()
+	{
+		hide('step-1');
+		show('licenses');
+		$('licenses').scrollTop = 0;
 	};
+
+	$('licenses-back').onclick = closeLicenses;
+
+	document.addEventListener('keydown', function(event)
+	{
+		if(event.key === 'Escape' && $('licenses').style.display !== 'none') closeLicenses();
+	});
 
 	if(hasWebGL())
 	{

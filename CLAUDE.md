@@ -24,7 +24,7 @@ Run from this folder and open http://127.0.0.1:8000. Controls are in `README.md`
 
 ## Watch out for
 - three.js r50dev is far older than current docs and the `threejs-*` skills (r187). Check APIs against `libs/three.min.js`.
-- `THIRD-PARTY-NOTICES.txt` (base code and three.js, MIT) must ship in every build, but is deliberately not shown or linked in the game. `CREDITS.md` (assets) is what the Licenses menu shows; its CC BY credits must stay visible. Remove an entry only when what it covers is gone.
+- `THIRD-PARTY-NOTICES.txt` (base code and three.js, MIT) must ship in every build, but is deliberately not shown or linked in the game. `CREDITS.md` is the full asset record; the Licenses page in `index.html` is its player-facing version, so update both. The CC BY credits must stay visible there. Remove an entry only when what it covers is gone.
 - Seven core files were marked CC BY-NC (non-commercial) by the original author while the repo said MIT. Get written confirmation or rewrite them before earning money from the game. They are listed in `THIRD-PARTY-NOTICES.txt`.
 - `ShipControls.falling` is never cleared, so restarting with Esc after falling off the track may leave the ship falling. Present in the original.
 
