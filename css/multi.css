@@ -192,3 +192,53 @@ canvas {
   color: #555;
   font-size: 1.2em;
 }
+
+#company {
+  position: absolute;
+  right: 24px;
+  bottom: 18px;
+  z-index: 3;
+  color: #33475b;
+  font-size: 1.1em;
+  text-align: right;
+  text-decoration: none;
+}
+
+#company span {
+  display: block;
+}
+
+#company img {
+  width: 190px;
+}
+
+.company-logo {
+  display: block;
+  width: 260px;
+  margin: 40px auto 20px;
+}
+
+#company-notice {
+  display: block;
+  width: fit-content;
+  margin: 0 auto 40px;
+  color: white;
+  font-size: 1.4em;
+  text-decoration: none;
+}
+
+#company-notice p {
+  margin: 0.2em 0;
+}
+
+@media (max-width: 700px), (max-height: 480px) {
+  #company {
+    right: 10px;
+    bottom: 6px;
+    font-size: 0.8em;
+  }
+
+  #company img {
+    width: 120px;
+  }
+}

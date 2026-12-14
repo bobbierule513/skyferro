@@ -19,4 +19,6 @@ Run from this folder and open http://127.0.0.1:8000. There is no build step.
 | Air brakes | A (or Q), D (or E) | L2, R2 | |
 | Restart | Esc | Select | Three fingers |
 
-Third-party licenses: `CREDITS.md`.
+Asset credits: `CREDITS.md`. Code licenses: `THIRD-PARTY-NOTICES.txt`.
+
+Skyferro is a Career Network product. © 2026 CareerNetwork.co. All rights reserved, except for the third-party work listed in the files above. https://careernetwork.co/

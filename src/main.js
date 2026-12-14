@@ -104,6 +104,12 @@
 			});
 	};
 
+	// Opening the company site should not also close the page.
+	$('company-notice').onclick = function(event)
+	{
+		event.stopPropagation();
+	};
+
 	$('licenses').onclick = function()
 	{
 		hide('licenses');
