@@ -1,184 +1,67 @@
 var racer = racer || {};
 racer.tracks = racer.tracks || {};
 
-racer.tracks.Cityscape = {
+racer.tracks.Cityscape = racer.Track.extend({
 
-	lib: null,
-	materials: {},
+	title: "Cityscape",
+	light: {ambient: 0xbbbbbb, sun: 0xffffff, power: 1.5, from: [-4000, 1200, 1800], shadows: true},
 
-	name: "Cityscape",
-
-	checkpoints: {
-		list: [0,1,2],
-		start: 0,
-		last: 2
+	features: {
+		items: [110, 235, 420, 545, 735, 915, 1160],
+		strips: [
+			{from: 318, to: 334, lat: -24},
+			{from: 606, to: 622, lat: 24},
+			{from: 850, to: 866, lat: -24},
+			{from: 1065, to: 1081, lat: 24}
+		],
+		sections: [
+			{from: 160, to: 185, side: 1},
+			{from: 465, to: 490, side: -1},
+			{from: 690, to: 715, side: 1},
+			{from: 1120, to: 1145, side: -1}
+		],
+		bridge: {from: 52, to: 304, side: 'right'}
 	},
-
-	spawn: {
-		x: -1134*2,
-		y: 387,
-		z: -443*2
-	},
-
-	spawnRotation: {
-		x: 0,
-		y: 0,
-		z: 0
-	},
-
-	analyser: null,
-	pixelRatio: 2048.0 / 6000.0,
 
 	load: function(opts, quality)
 	{
-		this.lib = new racer.Loader(opts);
+		var list = this.commonAssets(quality), high = quality >= 2;
+		var dir = high ? "textures.full/" : "textures/", track = dir + "tracks/cityscape/";
 
-		// desktop + quality low
-		// OR
-		// mobile + quality low or mid
-		if(quality < 2) // LOW
+		var painted = {
+			'track.cityscape': track,
+			'track.cityscape.scrapers1': track + "scrapers1/",
+			'track.cityscape.scrapers2': track + "scrapers2/",
+			'track.cityscape.start': track + "start/",
+			'bonus.base': dir + "bonus/base/"
+		};
+		for(var name in painted)
 		{
-			this.lib.load({
-				textures: {
-					'hex'								: "textures/hud/hex.jpg",
-					'spark'								: "textures/particles/spark.png",
-					'cloud'								: "textures/particles/cloud.png",
-					'ship.scout.diffuse'				: "textures/ships/scout/diffuse.jpg",
-					'booster.diffuse'					: "textures/ships/scout/booster/booster.png",
-					'booster.sprite'					: "textures/ships/scout/booster/boostersprite.jpg",
-					'track.cityscape.diffuse'			: "textures/tracks/cityscape/diffuse.jpg",
-					'track.cityscape.scrapers1.diffuse'	: "textures/tracks/cityscape/scrapers1/diffuse.jpg",
-					'track.cityscape.scrapers2.diffuse'	: "textures/tracks/cityscape/scrapers2/diffuse.jpg",
-					'track.cityscape.start.diffuse'		: "textures/tracks/cityscape/start/diffuse.jpg",
-					'track.cityscape.start.banner'		: "textures/tracks/cityscape/start/start.jpg",
-					'bonus.base.diffuse'				: "textures/bonus/base/diffuse.jpg"
-				},
-				texturesCube: {
-					'skybox.dawnclouds'					: "textures/skybox/dawnclouds/%1.jpg"
-				},
-				geometries: {
-					'bonus.base'						: "geometries/bonus/base/base.js",
-					'booster'							: "geometries/booster/booster.js",
-					'ship.scout'						: "geometries/ships/scout/scout.js",
-					'track.cityscape'					: "geometries/tracks/cityscape/track.js",
-					'track.cityscape.scrapers1'			: "geometries/tracks/cityscape/scrapers1.js",
-					'track.cityscape.scrapers2'			: "geometries/tracks/cityscape/scrapers2.js",
-					'track.cityscape.start'				: "geometries/tracks/cityscape/start.js",
-					'track.cityscape.start.banner'		: "geometries/tracks/cityscape/startbanner.js",
-					'track.cityscape.bonus.speed'		: "geometries/tracks/cityscape/bonus/speed.js"
-				},
-				analysers: {
-					'track.cityscape.collision'			: "textures/tracks/cityscape/collision.png",
-					'track.cityscape.height'			: "textures/tracks/cityscape/height.png"
-				},
-				images: {
-					'hud.bg'							: "textures/hud/hud-bg.png",
-					'hud.speed'							: "textures/hud/hud-fg-speed.png",
-					'hud.shield'						: "textures/hud/hud-fg-shield.png"
-				},
-				sounds: {
-					bg: {
-						src: 'audio/bg.ogg',
-						loop: true
-					},
-					crash: {
-						src: 'audio/crash.ogg',
-						loop: false
-					},
-					destroyed: {
-						src: 'audio/destroyed.ogg',
-						loop: false
-					},
-					boost: {
-						src: 'audio/boost.ogg',
-						loop: false
-					},
-					wind: {
-						src: 'audio/wind.ogg',
-						loop: true
-					}
-				}
-			});
+			list.textures[name + '.diffuse'] = painted[name] + "diffuse.jpg";
+			if(!high) continue;
+			list.textures[name + '.specular'] = painted[name] + "specular.jpg";
+			list.textures[name + '.normal'] = painted[name] + "normal.jpg";
 		}
-		// desktop + quality mid or high
-		// OR
-		// mobile + quality high
-		else // HIGH
-		{
-			this.lib.load({
-				textures: {
-					'hex'								: "textures.full/hud/hex.jpg",
-					'spark'								: "textures.full/particles/spark.png",
-					'cloud'								: "textures.full/particles/cloud.png",
-					'ship.scout.diffuse'				: "textures.full/ships/scout/diffuse.jpg",
-					'ship.scout.specular'				: "textures.full/ships/scout/specular.jpg",
-					'ship.scout.normal'				: "textures.full/ships/scout/normal.jpg",
-					'booster.diffuse'					: "textures.full/ships/scout/booster/booster.png",
-					'booster.sprite'					: "textures.full/ships/scout/booster/boostersprite.jpg",
-					'track.cityscape.diffuse'			: "textures.full/tracks/cityscape/diffuse.jpg",
-					'track.cityscape.specular'			: "textures.full/tracks/cityscape/specular.jpg",
-					'track.cityscape.normal'			: "textures.full/tracks/cityscape/normal.jpg",
-					'track.cityscape.scrapers1.diffuse'	: "textures.full/tracks/cityscape/scrapers1/diffuse.jpg",
-					'track.cityscape.scrapers1.specular': "textures.full/tracks/cityscape/scrapers1/specular.jpg",
-					'track.cityscape.scrapers1.normal'	: "textures.full/tracks/cityscape/scrapers1/normal.jpg",
-					'track.cityscape.scrapers2.diffuse'	: "textures.full/tracks/cityscape/scrapers2/diffuse.jpg",
-					'track.cityscape.scrapers2.specular': "textures.full/tracks/cityscape/scrapers2/specular.jpg",
-					'track.cityscape.scrapers2.normal'	: "textures.full/tracks/cityscape/scrapers2/normal.jpg",
-					'track.cityscape.start.diffuse'		: "textures.full/tracks/cityscape/start/diffuse.jpg",
-					'track.cityscape.start.specular'	: "textures.full/tracks/cityscape/start/specular.jpg",
-					'track.cityscape.start.normal'		: "textures.full/tracks/cityscape/start/normal.jpg",
-					'track.cityscape.start.banner'		: "textures.full/tracks/cityscape/start/start.jpg",
-					'bonus.base.diffuse'				: "textures.full/bonus/base/diffuse.jpg",
-					'bonus.base.normal'					: "textures.full/bonus/base/normal.jpg",
-					'bonus.base.specular'				: "textures.full/bonus/base/specular.jpg"
-				},
-				texturesCube: {
-					'skybox.dawnclouds'					: "textures.full/skybox/dawnclouds/%1.jpg"
-				},
-				geometries: {
-					'bonus.base'						: "geometries/bonus/base/base.js",
-					'booster'							: "geometries/booster/booster.js",
-					'ship.scout'						: "geometries/ships/scout/scout.js",
-					'track.cityscape'					: "geometries/tracks/cityscape/track.js",
-					'track.cityscape.scrapers1'			: "geometries/tracks/cityscape/scrapers1.js",
-					'track.cityscape.scrapers2'			: "geometries/tracks/cityscape/scrapers2.js",
-					'track.cityscape.start'				: "geometries/tracks/cityscape/start.js",
-					'track.cityscape.start.banner'		: "geometries/tracks/cityscape/startbanner.js",
-					'track.cityscape.bonus.speed'		: "geometries/tracks/cityscape/bonus/speed.js"
-				},
-				analysers: {
-					'track.cityscape.collision'			: "textures.full/tracks/cityscape/collision.png",
-					'track.cityscape.height'			: "textures.full/tracks/cityscape/height.png"
-				},
-				images: {
-					'hud.bg'							: "textures.full/hud/hud-bg.png",
-					'hud.speed'							: "textures.full/hud/hud-fg-speed.png",
-					'hud.shield'						: "textures.full/hud/hud-fg-shield.png"
-				},
-				sounds: {
-					bg: {
-						src: 'audio/bg.ogg',
-						loop: true
-					},
-					crash: {
-						src: 'audio/crash.ogg',
-						loop: false
-					},
-					destroyed: {
-						src: 'audio/destroyed.ogg',
-						loop: false
-					},
-					boost: {
-						src: 'audio/boost.ogg',
-						loop: false
-					},
-					wind: {
-						src: 'audio/wind.ogg',
-						loop: true
-					}
-				}
-			});
-		}
+		list.textures['track.cityscape.start.banner'] = track + "start/start.jpg";
+
+		list.texturesCube = {'skybox.dawnclouds': dir + "skybox/dawnclouds/%1.jpg"};
+
+		var shapes = "geometries/tracks/cityscape/";
+		list.geometries['bonus.base'] = "geometries/bonus/base/base.js";
+		list.geometries['track.cityscape'] = shapes + "track.js";
+		list.geometries['track.cityscape.scrapers1'] = shapes + "scrapers1.js";
+		list.geometries['track.cityscape.scrapers2'] = shapes + "scrapers2.js";
+		list.geometries['track.cityscape.start'] = shapes + "start.js";
+		list.geometries['track.cityscape.start.banner'] = shapes + "startbanner.js";
+		list.geometries['track.cityscape.bonus.speed'] = shapes + "bonus/speed.js";
+
+		list.analysers = {
+			'track.cityscape.collision': track + "collision.png",
+			'track.cityscape.height': track + "height.png"
+		};
+
+		this.lib = new racer.Loader(opts);
+		this.lib.load(list);
 	},
 
 	buildMaterials: function(quality)
@@ -200,16 +83,6 @@ racer.tracks.Cityscape = {
 
 			this.materials.bonusSpeed = new THREE.MeshBasicMaterial({
 				color: 0x0096ff
-			});
-
-			this.materials.ship = new THREE.MeshBasicMaterial({
-				map: this.lib.get("textures", "ship.scout.diffuse"),
-				ambient: 0xaaaaaa
-			});
-
-			this.materials.booster = new THREE.MeshBasicMaterial({
-				map: this.lib.get("textures", "booster.diffuse"),
-				transparent: true
 			});
 
 			this.materials.scrapers1 = new THREE.MeshBasicMaterial({
@@ -262,21 +135,6 @@ racer.tracks.Cityscape = {
 				color: 0x0096ff
 			});
 
-			this.materials.ship = racer.Utils.createNormalMaterial({
-				diffuse: this.lib.get("textures", "ship.scout.diffuse"),
-				specular: this.lib.get("textures", "ship.scout.specular"),
-				normal: this.lib.get("textures", "ship.scout.normal"),
-				ambient: 0x444444,
-				shininess: 42,
-				metal: true,
-				perPixel: false
-			});
-
-			this.materials.booster = new THREE.MeshBasicMaterial({
-				map: this.lib.get("textures", "booster.diffuse"),
-				transparent: true
-			});
-
 			this.materials.scrapers1 = racer.Utils.createNormalMaterial({
 				diffuse: this.lib.get("textures", "track.cityscape.scrapers1.diffuse"),
 				specular: this.lib.get("textures", "track.cityscape.scrapers1.specular"),
@@ -318,124 +176,20 @@ racer.tracks.Cityscape = {
 		}
 	},
 
-	buildScenes: function(ctx, quality)
+	buildSky: function()
 	{
-		// IMPORTANT
-		this.analyser = this.lib.get("analysers", "track.cityscape.collision");
+		return this.lib.get("texturesCube", "skybox.dawnclouds");
+	},
 
-		// SKYBOX
-		var sceneCube = new THREE.Scene();
+	prepare: function()
+	{
+		this.collisionMap = this.lib.get("analysers", "track.cityscape.collision");
+		this.heightMap = this.lib.get("analysers", "track.cityscape.height");
+		return new racer.TrackPath(racer.tracks.CityscapePath, this.heightMap);
+	},
 
-		var cameraCube = new THREE.PerspectiveCamera( 70, ctx.width / ctx.height, 1, 6000 );
-		sceneCube.add( cameraCube );
-
-		var skyshader = THREE.ShaderUtils.lib[ "cube" ];
-		skyshader.uniforms[ "tCube" ].texture = this.lib.get("texturesCube", "skybox.dawnclouds");
-
-		var skymaterial = new THREE.ShaderMaterial(
-		{
-			fragmentShader: skyshader.fragmentShader,
-			vertexShader: skyshader.vertexShader,
-			uniforms: skyshader.uniforms,
-			depthWrite: false
-		});
-
-		var mesh = new THREE.Mesh( new THREE.CubeGeometry( 100, 100, 100 ), skymaterial );
-		mesh.flipSided = true;
-
-		sceneCube.add(mesh);
-
-		ctx.manager.add("sky", sceneCube, cameraCube);
-
-		var ambient = 0xbbbbbb, diffuse = 0xffffff;
-
-		// MAIN SCENE
-		var camera = new THREE.PerspectiveCamera( 70, ctx.width / ctx.height, 1, 60000 );
-
-		var scene = new THREE.Scene();
-		scene.add( camera );
-		scene.add( new THREE.AmbientLight( ambient ) );
-
-		// SUN
-		var sun = new THREE.DirectionalLight( diffuse, 1.5, 30000 );
-		sun.position.set( -4000, 1200, 1800 );
-		sun.lookAt(new THREE.Vector3());
-
-		// desktop + quality mid or high
-		if(quality > 2)
-		{
-			sun.castShadow = true;
-			sun.shadowCameraNear = 50;
-			sun.shadowCameraFar = camera.far*2;
-			sun.shadowCameraRight     =  3000;
-			sun.shadowCameraLeft      = -3000;
-			sun.shadowCameraTop       =  3000;
-			sun.shadowCameraBottom    = -3000;
-			sun.shadowBias = 0.0001;
-			sun.shadowDarkness = 0.7;
-			sun.shadowMapWidth = 2048;
-			sun.shadowMapHeight = 2048;
-		}
-		scene.add( sun );
-
-		// SHIP
-		var ship = ctx.createMesh(scene, this.lib.get("geometries", "ship.scout"), -1134*2, 10, -443*2, this.materials.ship);
-
-		var booster = ctx.createMesh(ship, this.lib.get("geometries", "booster"), 0, 1.09, -3.4, this.materials.booster);
-		booster.depthWrite = false;
-
-		var boosterSprite = new THREE.Sprite({
-			map: this.lib.get("textures", "booster.sprite"),
-			blending: THREE.AdditiveBlending,
-			useScreenCoordinates: false,
-			color: 0xffffff
-		});
-		boosterSprite.scale.set(0.02, 0.02, 0.02);
-		boosterSprite.mergeWith3D = false;
-		booster.add(boosterSprite);
-
-		var boosterLight = new THREE.PointLight(0x00a2ff, 4.0, 60);
-		boosterLight.position.set(0, 1.09, -3.6);
-		
-		// desktop + quality low, mid or high
-		// OR
-		// mobile + quality mid or high
-		if(quality > 0)
-			ship.add(boosterLight);
-
-		// SHIP CONTROLS
-		var shipControls = new racer.ShipControls(ctx);
-		shipControls.collisionMap = this.lib.get("analysers", "track.cityscape.collision");
-		shipControls.collisionPixelRatio = 2048.0 / 6000.0;
-		shipControls.collisionDetection = true;
-		shipControls.heightMap = this.lib.get("analysers", "track.cityscape.height");
-		shipControls.heightPixelRatio = 2048.0 / 6000.0;
-		shipControls.heightBias = 4.0;
-		shipControls.heightScale = 10.0;
-		shipControls.control(ship);
-		ctx.components.shipControls = shipControls;
-		ctx.tweakShipControls();
-
-		// SHIP EFFECTS AND PARTICLES
-		var fxParams = {
-			scene: scene,
-			shipControls: shipControls,
-			booster: booster,
-			boosterSprite: boosterSprite,
-			boosterLight: boosterLight,
-			useParticles: false
-		};
-		
-		// desktop + quality mid or high
-		if(quality > 2)
-		{
-			fxParams.textureCloud = this.lib.get("textures", "cloud");
-			fxParams.textureSpark = this.lib.get("textures", "spark");
-			fxParams.useParticles = true;
-		}
-		ctx.components.shipEffects = new racer.ShipEffects(fxParams);
-
-		// TRACK
+	buildScenery: function(ctx, scene)
+	{
 		var track = ctx.createMesh(scene, this.lib.get("geometries", "track.cityscape"), 0, -5, 0, this.materials.track);
 		var bonusBase = ctx.createMesh(scene, this.lib.get("geometries", "bonus.base"), 0, -5, 0, this.materials.bonusBase);
 		var bonusSpeed = ctx.createMesh(scene, this.lib.get("geometries", "track.cityscape.bonus.speed"), 0, -5, 0, this.materials.bonusSpeed);
@@ -446,43 +200,6 @@ racer.tracks.Cityscape = {
 		var startbanner = ctx.createMesh(scene, this.lib.get("geometries", "track.cityscape.start.banner"), 0, -5, 0, this.materials.startBanner);
 		startbanner.doubleSided = true;
 
-		// CAMERA
-		ctx.components.cameraChase = new racer.CameraChase({
-			target: ship,
-			camera: camera,
-			cameraCube: ctx.manager.get("sky").camera,
-			yoffset: 8.0,
-			zoffset: 10.0,
-			viewOffset: 10.0
-		});
-
-		ctx.manager.add("game", scene, camera, function(delta, renderer)
-		{
-			var dt = delta/16.6;
-
-			this.objects.components.shipControls.update(dt);
-
-			this.objects.components.shipEffects.update(dt);
-
-			this.objects.components.cameraChase.update(dt, this.objects.components.shipControls.getSpeedRatio());
-
-			this.objects.composers.game.render(dt);
-			if(this.objects.hud) this.objects.hud.update(
-				this.objects.components.shipControls.getRealSpeed(100),
-				this.objects.components.shipControls.getRealSpeedRatio(),
-				this.objects.components.shipControls.getShield(100),
-				this.objects.components.shipControls.getShieldRatio()
-			);
-			if(this.objects.components.shipControls.getShieldRatio() < 0.2)
-				this.objects.extras.vignetteColor.setHex(0x992020);
-			else
-				this.objects.extras.vignetteColor.setHex(0x458ab1);
-		},
-		{
-			components: ctx.components,
-			composers: ctx.composers,
-			extras: ctx.extras,
-			hud: ctx.hud
-		});
+		return track;
 	}
-}
+});

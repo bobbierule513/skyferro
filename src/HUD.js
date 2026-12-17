@@ -10,7 +10,7 @@ racer.HUD = function(opts)
 	this.canvas.height = this.height;
 
 	this.ctx = this.canvas.getContext('2d');
-	this.ctx.textAlign = "center";
+	this.resize(opts.width, opts.height);
 
 	this.bg = opts.bg;
 
@@ -54,8 +54,6 @@ racer.HUD = function(opts)
 	this.lap = "";
 	this.lapSeparator = "/";
 
-	this.timeSeparators = ["","'", "''",""];
-
 	this.step = 0;
 	this.maxStep = 2;
 };
@@ -83,9 +81,11 @@ racer.HUD.prototype.updateLap = function(current, total)
 	this.lap = current + this.lapSeparator + total;
 }
 
-racer.HUD.prototype.updateTime = function(time)
+racer.HUD.prototype.resize = function(width, height)
 {
-	this.time = this.timeSeparators[0] + time.m + this.timeSeparators[1] + time.s + this.timeSeparators[2] + time.ms + this.timeSeparators[3];
+	this.width = this.canvas.width = width;
+	this.height = this.canvas.height = height;
+	this.ctx.textAlign = "center"; // resizing a canvas resets it
 }
 
 racer.HUD.prototype.resetTime = function()
@@ -93,7 +93,7 @@ racer.HUD.prototype.resetTime = function()
 	this.time = "";
 }
 
-racer.HUD.prototype.update = function(speed, speedRatio, shield, shieldRatio)
+racer.HUD.prototype.update = function(speed, speedRatio, shield, shieldRatio, dt)
 {
 	var SCREEN_WIDTH = this.width;
 	var SCREEN_HEIGHT = this.height;
@@ -228,7 +228,7 @@ racer.HUD.prototype.update = function(speed, speedRatio, shield, shieldRatio)
 		}
 	}
 	
-	this.messageTiming++;
+	this.messageTiming += dt; // so messages last as long on 120 Hz screens
 
 	this.step++;
 	if(this.step == this.maxStep) this.step = 0;

@@ -24,28 +24,32 @@ racer.Game = function(opts)
 
 	if(this.quality === 0)
 	{
-		this.width /= 2;
-		this.height /=2;
+		this.width = Math.round(this.width / 2);
+		this.height = Math.round(this.height / 2);
 	}
 
 	this.renderer = null;
 	this.manager = null;
 	this.components = {};
 	this.extras = {
-		vignetteColor: new THREE.Color(0x458ab1)
+		vignetteColor: new THREE.Color(this.track.vignette)
 	};
 
 	this.containers = {};
 	this.containers.main = opts.container == undefined ? document.body : opts.container;
 	this.containers.overlay = opts.overlay == undefined ? document.body : opts.overlay;
 
-	this.gameover = opts.gameover == undefined ? null : opts.gameover;
+	this.mode = opts.mode || 'rivals';
+	this.skin = opts.skin || 0;
+	this.trail = opts.trail || 0;
+	this.panel = opts.panel || null;
+	this.onResult = opts.onResult || function(){};
 
 	this.godmode = opts.godmode == undefined ? false : opts.godmode;
 
 	this.hud = null;
 
-	this.gameplay = null;
+	this.race = null;
 
 	this.composers = {
 		game: null
@@ -55,52 +59,52 @@ racer.Game = function(opts)
 
 	function onKeyPress(event)
 	{
-		if(event.keyCode == 27/*escape*/)
-		{
-			self.reset();
-		}
+		if(event.key === 'Escape' && self.race && self.active) self.reset();
 	}
 
 	this.document.addEventListener('keydown', onKeyPress, false);
+
+	var wait = null;
+	window.addEventListener('resize', function()
+	{
+		clearTimeout(wait);
+		wait = setTimeout(function() { self.resize(); }, 150);
+	}, false);
 }
 
+/** Starts the race and the frame loop. Call again after a race to play another. */
 racer.Game.prototype.start = function()
 {
-
-	this.manager.setCurrent("game");
-
 	var self = this;
 
-	function raf()
+	this.manager.setCurrent("game");
+	this.manager.time = performance.now();
+	this.active = true;
+	this.listenToTouch(true);
+	this.reset();
+
+	function frame()
 	{
-		if(self && self.active) requestAnimationFrame( raf );
-		self.update();
+		if(!self.active) return;
+		requestAnimationFrame(frame);
+		self.manager.renderCurrent();
 	}
+	frame();
+}
 
-	raf();
-
-	this.initGameplay();
+racer.Game.prototype.listenToTouch = function(on)
+{
+	var touch = this.race.player.ship.touchController;
+	if(touch) touch.active = on;
 }
 
 racer.Game.prototype.reset = function()
 {
-	this.gameplay.start();
-
-	racer.Audio.stop('bg');
-	racer.Audio.stop('wind');
-	racer.Audio.volume('wind', 0.35);
+	racer.Audio.silence();
+	this.race.start();
 	racer.Audio.play('bg');
 	racer.Audio.play('wind');
-}
-
-racer.Game.prototype.update = function()
-{
-	if(!this.active) return;
-
-	if(this.gameplay != null)
-		this.gameplay.update();
-
-	this.manager.renderCurrent();
+	racer.Audio.volume('wind', 0.35);
 }
 
 racer.Game.prototype.init = function()
@@ -119,40 +123,12 @@ racer.Game.prototype.load = function(opts)
 	this.track.load(opts, this.quality);
 }
 
-racer.Game.prototype.initGameplay = function()
-{
-	var self = this;
-
-	this.gameplay = new racer.Gameplay({
-		hud: this.hud,
-		shipControls: this.components.shipControls,
-		analyser: this.track.analyser,
-		pixelRatio: this.track.pixelRatio,
-		track: this.track,
-		onFinish: function() {
-			self.components.shipControls.destroy();
-			self.displayScore(this.finishTime);
-		}
-	});
-
-	this.gameplay.start();
-
-	racer.Audio.play('bg');
-	racer.Audio.play('wind');
-	racer.Audio.volume('wind', 0.35);
-}
-
-racer.Game.prototype.displayScore = function(finishTime)
+racer.Game.prototype.displayScore = function(result)
 {
 	this.active = false;
-
-	if(this.gameover === null) return;
-
-	var t = racer.Timer.msToTimeString(finishTime);
-
-	this.gameover.style.display = "block";
-	this.gameover.children[0].innerHTML = t.m + "'" + t.s + "''" + t.ms;
-	this.containers.main.parentElement.style.display = "none";
+	this.listenToTouch(false); // lets the results page scroll
+	racer.Audio.silence();
+	this.onResult(result);
 }
 
 racer.Game.prototype.initRenderer = function()
@@ -168,7 +144,7 @@ racer.Game.prototype.initRenderer = function()
 		renderer.physicallyBasedShading = true;
 		renderer.gammaInput = true;
 		renderer.gammaOutput = true;
-		renderer.shadowMapEnabled = true;
+		renderer.shadowMapEnabled = !!this.track.light.shadows; // on without a shadow light breaks the shaders
 		renderer.shadowMapSoft = true;
 	}
 
@@ -241,6 +217,32 @@ racer.Game.prototype.initGameComposer = function()
 		this.composers.game.addPass( effectScreen );
 }
 
+/** Follows the window, so the picture isn't stretched after a resize or a turned phone. */
+racer.Game.prototype.resize = function()
+{
+	if(!this.race) return;
+
+	var scale = this.quality === 0 ? 0.5 : 1;
+	this.width = Math.round(window.innerWidth * scale);
+	this.height = Math.round(window.innerHeight * scale);
+	this.renderer.setSize(this.width, this.height);
+
+	var scenes = ['sky', 'game'];
+	for(var i = 0; i < scenes.length; i++)
+	{
+		var camera = this.manager.get(scenes[i]).camera;
+		camera.aspect = this.width / this.height;
+		camera.updateProjectionMatrix();
+	}
+
+	var old = this.composers.game;
+	this.renderer.deallocateRenderTarget(old.renderTarget1);
+	this.renderer.deallocateRenderTarget(old.renderTarget2);
+	this.initGameComposer();
+
+	if(this.hud) this.hud.resize(this.width, this.height);
+}
+
 racer.Game.prototype.createMesh = function(parent, geometry, x, y, z, mat)
 {
 	geometry.computeTangents();
@@ -259,9 +261,8 @@ racer.Game.prototype.createMesh = function(parent, geometry, x, y, z, mat)
 	return mesh;
 }
 
-racer.Game.prototype.tweakShipControls = function()
+racer.Game.prototype.tweakShipControls = function(c)
 {
-	var c = this.components.shipControls;
 	if(this.difficulty == 1)
 	{
 		c.airResist = 0.035;
@@ -300,7 +301,4 @@ racer.Game.prototype.tweakShipControls = function()
 		c.driftLerp = 0.3;
 		c.angularLerp = 0.4;
 	}
-
-	if(this.godmode)
-		c.shieldDamage = 0.0;
 }

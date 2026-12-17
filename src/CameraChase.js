@@ -9,6 +9,8 @@ racer.CameraChase = function(opts)
 	this.speedOffsetMax = 10;
 
 	this.camera = opts.camera;
+	this.fov = this.camera.fov;
+	this.kick = 0;
 	this.targetObject = opts.target;
 	this.cameraCube = opts.cameraCube == undefined ? null : opts.cameraCube;
 
@@ -17,7 +19,7 @@ racer.CameraChase = function(opts)
 	this.viewOffset = opts.viewOffset == undefined ? 10.0 : opts.viewOffset;
 }
 
-racer.CameraChase.prototype.update = function(dt, ratio)
+racer.CameraChase.prototype.update = function(dt, ratio, burst)
 {
 	this.dir.set(0,0,1);
 	this.up.set(0,1,0);
@@ -35,6 +37,15 @@ racer.CameraChase.prototype.update = function(dt, ratio)
 	
 	this.camera.lookAt(this.dir.normalize().multiplyScalar(this.viewOffset).addSelf(this.targetObject.position));
 
+	// Widen the view while boosting
+	this.kick += ((burst || 0) - this.kick) * Math.min(1, 0.12*dt);
+	this.camera.fov = this.fov + 14 * this.kick;
+	this.camera.updateProjectionMatrix();
+
 	if(this.cameraCube != null)
+	{
 		this.cameraCube.rotation.copy(this.camera.rotation);
+		this.cameraCube.fov = this.camera.fov;
+		this.cameraCube.updateProjectionMatrix();
+	}
 }

@@ -31,7 +31,7 @@ The original README applied the MIT License "unless specified in the file".
 These files carried a header naming the Creative Commons
 Attribution-NonCommercial 3.0 Unported License instead
 (http://creativecommons.org/licenses/by-nc/3.0/), by the same author:
-src/Game.js, src/Gameplay.js, src/HUD.js, src/CameraChase.js,
+src/Game.js, src/Gameplay.js (since replaced by src/Race.js), src/HUD.js, src/CameraChase.js,
 src/ShipControls.js, src/ShipEffects.js, src/tracks/Cityscape.js.
 All of them have been modified.
 

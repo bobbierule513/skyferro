@@ -33,6 +33,8 @@ racer.controllers.GamepadController.prototype.updateAvailable = function()
 	this.acceleration = pressed(0);
 	this.ltrigger = pressed(6);
 	this.rtrigger = pressed(7);
+	this.boost = pressed(1);
+	this.item = pressed(2);
 	this.select = pressed(8);
 
 	this.buttonPressCallback(this);

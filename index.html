@@ -15,36 +15,73 @@
     <div id="step-1">
       <div id="global"></div>
       <div id="title"></div>
-      <div id="menucontainer">
-        <div id="menu">
-          <div id="start">Start</div>
-          <div id="s-controlType"></div>
-          <div id="s-quality"></div>
-          <div id="s-hud"></div>
-          <div id="s-godmode" style="display: none"></div>
-          <div id="s-licenses">Licenses</div>
+
+      <main id="menu">
+        <div id="modes" role="radiogroup" aria-label="Race mode"></div>
+        <p id="mode-text"></p>
+        <button id="start" type="button">Start</button>
+
+        <div id="garage">
+          <div class="garage-row"><span>Map</span><div id="maps" role="radiogroup" aria-label="Map"></div></div>
+          <div class="garage-row"><span id="skin-label">Ship</span><div id="skins" role="radiogroup" aria-label="Ship paint"></div></div>
+          <div class="garage-row"><span id="trail-label">Trail</span><div id="trails" role="radiogroup" aria-label="Trail colour"></div></div>
         </div>
-      </div>
+
+        <div id="settings">
+          <button id="s-controlType" type="button"></button>
+          <button id="s-quality" type="button"></button>
+          <button id="s-hud" type="button"></button>
+          <button id="s-licenses" type="button">Licenses</button>
+        </div>
+      </main>
+
       <a id="company" href="https://careernetwork.co/" target="_blank" rel="noopener">
         <span>A product of</span>
         <img src="css/company-logo.svg" alt="CareerNetwork.co">
       </a>
     </div>
-    <div id="step-2" style="display: none">
-      <div>Click/Touch to continue.</div>
+
+    <div id="step-2" class="screen" style="display: none">
+      <h2 id="brief-mode"></h2>
+      <p id="brief-text"></p>
+      <div id="brief-keys"></div>
+      <ul id="brief-tips"></ul>
+      <button id="go" class="main-button" type="button">Race</button>
     </div>
+
     <div id="step-3" style="display: none">
       <div id="progressbar"></div>
     </div>
+
     <div id="step-4" style="display: none">
       <div id="overlay"></div>
+      <div id="race-panel"></div>
+      <div id="race-buttons">
+        <button id="b-menu" type="button">Menu</button>
+        <button id="b-restart" type="button">Restart</button>
+      </div>
+      <div id="touch-buttons" style="display: none">
+        <button data-key="ltrigger" type="button">Drift left</button>
+        <button data-key="rtrigger" type="button">Drift right</button>
+        <button data-key="item" type="button">Item</button>
+        <button data-key="boost" type="button">Boost</button>
+      </div>
       <div id="main"></div>
     </div>
-    <div id="step-5" style="display: none">
+
+    <div id="step-5" class="screen" style="display: none">
+      <h2 id="result-title"></h2>
       <div id="time"></div>
-      <div>Click/Touch to continue.</div>
+      <p id="result-text"></p>
+      <ol id="result-rows"></ol>
+      <div class="button-row">
+        <button id="again" class="main-button" type="button">Race again</button>
+        <button id="share" class="side-button" type="button">Copy ghost link</button>
+        <button id="to-menu" class="side-button" type="button">Menu</button>
+      </div>
       <img class="company-logo" src="css/company-logo-white.svg" alt="CareerNetwork.co">
     </div>
+
     <!-- Player-facing version of CREDITS.md: keep the two in step. -->
     <div id="licenses" style="display: none">
       <div class="lic-page">
@@ -98,7 +135,6 @@
     <script src="src/controllers/TouchController.js"></script>
     <script src="src/controllers/GamepadController.js"></script>
 
-    <script src="src/Timer.js"></script>
     <script src="src/ImageData.js"></script>
     <script src="src/Utils.js"></script>
     <script src="src/Audio.js"></script>
@@ -109,11 +145,29 @@
     <script src="src/Loader.js"></script>
 
     <script src="src/HUD.js"></script>
+    <script src="src/TrackPath.js"></script>
     <script src="src/ShipControls.js"></script>
+    <script src="src/Abilities.js"></script>
     <script src="src/ShipEffects.js"></script>
+    <script src="src/Skins.js"></script>
+    <script src="src/Trail.js"></script>
     <script src="src/CameraChase.js"></script>
-    <script src="src/Gameplay.js"></script>
+    <script src="src/LivingTrack.js"></script>
+    <script src="src/Items.js"></script>
+    <script src="src/Vents.js"></script>
+    <script src="src/Rival.js"></script>
+    <script src="src/Ghost.js"></script>
+    <script src="src/Daily.js"></script>
+    <script src="src/Race.js"></script>
+    <script src="src/RacePanel.js"></script>
+    <script src="src/TrackBuilder.js"></script>
+    <script src="src/tracks/Track.js"></script>
+    <script src="src/tracks/CityscapePath.js"></script>
     <script src="src/tracks/Cityscape.js"></script>
+    <script src="src/tracks/Generated.js"></script>
+    <script src="src/tracks/Nightfall.js"></script>
+    <script src="src/tracks/Caldera.js"></script>
+    <script src="src/tracks/Maps.js"></script>
     <script src="src/Game.js"></script>
 
     <script src="src/main.js"></script>

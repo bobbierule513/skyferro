@@ -48,8 +48,8 @@ racer.controllers.TouchController.prototype.touchStart = function(event)
 
 racer.controllers.TouchController.prototype.touchMove = function(event)
 {
-	event.preventDefault();
 	if(!this.active) return;
+	event.preventDefault();
 
 	for(var i = 0; i < event.changedTouches.length; i++)
 	{

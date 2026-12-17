@@ -1,19 +1,24 @@
 var racer = racer || {};
 
-racer.ShipControls = function(ctx)
+/**
+ * Physics of one ship. The player's ship reads the keyboard, touch or gamepad;
+ * rivals set `key` and `steer` themselves (opts.rival).
+ */
+racer.ShipControls = function(ctx, opts)
 {
-	var self = this;
-	var domElement = ctx.document;
+	opts = opts || {};
 
+	this.rival = !!opts.rival;
 	this.active = true;
 	this.destroyed = false;
 	this.falling = false;
 
-	this.dom = domElement;
 	this.mesh = null;
 
 	this.epsilon = 0.00000001;
 	this.zero = new THREE.Vector3(0,0,0);
+
+	// Handling. Game.tweakShipControls sets the values for the chosen difficulty.
 	this.airResist = 0.02;
 	this.airDrift = 0.1;
 	this.thrust = 0.02;
@@ -23,50 +28,60 @@ racer.ShipControls = function(ctx)
 	this.boosterDecay = 0.01;
 	this.angularSpeed = 0.005;
 	this.airAngularSpeed = 0.0065;
+	this.driftLerp = 0.35;
+	this.angularLerp = 0.35;
+	this.rollAngle = 0.6;
+	this.rollLerp = 0.08;
+
+	// Walls
 	this.repulsionRatio = 0.5;
 	this.repulsionCap = 2.5;
 	this.repulsionLerp = 0.1;
+	this.repulsionVScale = 4.0;
+	this.repulsionForce = new THREE.Vector3();
+	this.repulsionVLeft = new THREE.Vector3(1,0,0);
+	this.repulsionVRight = new THREE.Vector3(-1,0,0);
 	this.collisionSpeedDecrease = 0.8;
 	this.collisionSpeedDecreaseCoef = 0.8;
-	this.maxShield = 1.0;
-	this.shieldDelay = 60;
-	this.shieldTiming = 0;
-	this.shieldDamage = 0.25;
-	this.driftLerp = 0.35;
-	this.angularLerp = 0.35;
+	this.collision = {front: false, left: false, right: false};
 
+	this.maxShield = 1.0;
+	this.shieldDamage = 0.25;
+
+	// State
 	this.movement = new THREE.Vector3(0,0,0);
-	this.rotation = new THREE.Vector3(0,0,0);
+	this.currentVelocity = new THREE.Vector3();
+	this.previousPosition = new THREE.Vector3();
+	this.quaternion = new THREE.Quaternion();
 	this.roll = 0.0;
 	this.rollAxis = new THREE.Vector3();
 	this.drift = 0.0;
 	this.speed = 0.0;
-	this.speedRatio = 0.0;
-	this.boost = 0.0;
+	this.boost = 0.0;   // from the pads on the track, fades slowly
+	this.burst = 0.0;   // from abilities, fades quickly
 	this.shield = 1.0;
 	this.angular = 0.0;
+	this.steer = 0.0;   // -1 right .. 1 left
 
-	this.currentVelocity = new THREE.Vector3();
-
-	this.quaternion = new THREE.Quaternion();
+	// Set by the race and its effects
+	this.speedFactor = 1.0;
+	this.damageFactor = 1.0;
+	this.invulnerable = false;
+	this.reversed = false; // steering
+	this.inverted = false; // shown upside down
+	this.wallWait = 0;
+	this.flip = 0.0;
 
 	this.dummy = new THREE.Object3D();
 	this.dummy.useQuaternion = true;
 
 	this.collisionMap = null;
 	this.collisionPixelRatio = 1.0;
-	this.collisionDetection = false;
-	this.collisionPreviousPosition = new THREE.Vector3();
-
 	this.heightMap = null;
 	this.heightPixelRatio = 1.0;
 	this.heightBias = 0.0;
 	this.heightLerp = 0.4;
 	this.heightScale = 1.0;
-
-	this.rollAngle = 0.6;
-	this.rollLerp = 0.08;
-	this.rollDirection = new THREE.Vector3(0,0,1);
 
 	this.gradient = 0.0;
 	this.gradientTarget = 0.0;
@@ -82,110 +97,81 @@ racer.ShipControls = function(ctx)
 	this.tiltVector = new THREE.Vector3(5,0,0);
 	this.tiltAxis = new THREE.Vector3(0,0,1);
 
-	this.repulsionVLeft = new THREE.Vector3(1,0,0);
-	this.repulsionVRight = new THREE.Vector3(-1,0,0);
-	this.repulsionVFront = new THREE.Vector3(0,0,1);
-	this.repulsionVScale = 4.0;
-	this.repulsionAmount = 0.0;
-	this.repulsionForce = new THREE.Vector3();
-
-	this.fallVector = new THREE.Vector3(0,-20,0);
+	this.fallVector = new THREE.Vector3(0,-14,0);
 
 	this.key = {
 		forward: false,
-		backward: false,
 		left: false,
 		right: false,
 		ltrigger: false,
-		rtrigger: false
-	};
-
-	this.collision = {
-		front: false,
-		left: false,
-		right: false
+		rtrigger: false,
+		boost: false,
+		item: false
 	};
 
 	this.touchController = null;
 	this.gamepadController = null;
 
+	if(!this.rival) this.listen(ctx);
+};
+
+racer.ShipControls.KEYS = {
+	ArrowUp: 'forward',
+	ArrowLeft: 'left',
+	ArrowRight: 'right',
+	KeyQ: 'ltrigger',
+	KeyA: 'ltrigger',
+	KeyE: 'rtrigger',
+	KeyD: 'rtrigger',
+	Space: 'boost',
+	KeyW: 'item'
+};
+
+racer.ShipControls.prototype.listen = function(ctx)
+{
+	var self = this, dom = ctx.document;
+
 	if(ctx.controlType == 1 && racer.controllers.TouchController.isCompatible())
 	{
-		this.touchController = new racer.controllers.TouchController(
-			domElement, ctx.width/2,
-			function(state, touch, event){
-				if(event.touches.length >= 4)
-					window.location.reload(false);
-				else if(event.touches.length == 3)
-					ctx.reset();
-				// touch was on the right-hand side of the screen
-				else if (touch.clientX > (ctx.width / 2)) {
-					if (event.type === 'touchend')
-						self.key.forward = false;
-					else
-						self.key.forward = true;
-				}
-			});
+		// The left half is a steering stick. Thrust is automatic; the rest are on-screen buttons.
+		this.touchController = new racer.controllers.TouchController(dom, window.innerWidth / 2, function(){});
 	}
 	else if(ctx.controlType == 2 && racer.controllers.GamepadController.isCompatible())
 	{
-		this.gamepadController = new racer.controllers.GamepadController(
-			function(controller){
-				if(controller.select)
-					ctx.reset();
-				else
-					self.key.forward = controller.acceleration > 0;
-
-				self.key.ltrigger = controller.ltrigger > 0;
-				self.key.rtrigger = controller.rtrigger > 0;
-				self.key.left = controller.lstickx < -0.1;
-				self.key.right = controller.lstickx > 0.1;
-			});
+		this.gamepadController = new racer.controllers.GamepadController(function(pad)
+		{
+			if(pad.select) ctx.reset();
+			self.key.forward = pad.acceleration;
+			self.key.ltrigger = pad.ltrigger;
+			self.key.rtrigger = pad.rtrigger;
+			self.key.boost = pad.boost;
+			self.key.item = pad.item;
+		});
 	}
 
-	function onKeyDown(event)
+	function set(event, down)
 	{
-		switch(event.keyCode)
-		{
-			case 38: /*up*/	self.key.forward = true; break;
+		var name = racer.ShipControls.KEYS[event.code];
+		if(!name || event.metaKey || event.ctrlKey || event.altKey) return; // leave browser shortcuts alone
+		if(!(event.repeat && name == 'item')) self.key[name] = down; // holding W must not fire the next pickup too
+		event.preventDefault(); // stop Space and the arrows scrolling the page
+	}
 
-			case 40: /*down*/self.key.backward = true; break;
+	dom.addEventListener('keydown', function(event) { set(event, true); }, false);
+	dom.addEventListener('keyup', function(event) { set(event, false); }, false);
+	window.addEventListener('blur', function() { self.releaseKeys(); }, false);
+}
 
-			case 37: /*left*/self.key.left = true; break;
+racer.ShipControls.prototype.releaseKeys = function()
+{
+	for(var k in this.key) this.key[k] = false;
+}
 
-			case 39: /*right*/self.key.right = true; break;
-
-			case 81: /*Q*/self.key.ltrigger = true; break;
-			case 65: /*A*/self.key.ltrigger = true; break;
-
-			case 68: /*D*/self.key.rtrigger = true; break;
-			case 69: /*E*/self.key.rtrigger = true; break;
-		}
-	};
-
-	function onKeyUp(event)
-	{
-		switch(event.keyCode)
-		{
-			case 38: /*up*/	self.key.forward = false; break;
-
-			case 40: /*down*/self.key.backward = false; break;
-
-			case 37: /*left*/self.key.left = false; break;
-
-			case 39: /*right*/self.key.right = false; break;
-
-			case 81: /*Q*/self.key.ltrigger = false; break;
-			case 65: /*A*/self.key.ltrigger = false; break;
-
-			case 68: /*D*/self.key.rtrigger = false; break;
-			case 69: /*E*/self.key.rtrigger = false; break;
-		}
-	};
-
-	domElement.addEventListener('keydown', onKeyDown, false);
-	domElement.addEventListener('keyup', onKeyUp, false);
-};
+/** Only the player's ship makes noise. */
+racer.ShipControls.prototype.sound = function(action, id)
+{
+	if(!this.rival) racer.Audio[action](id);
+}
 
 racer.ShipControls.prototype.control = function(threeMesh)
 {
@@ -193,23 +179,23 @@ racer.ShipControls.prototype.control = function(threeMesh)
 	this.dummy.position = this.mesh.position;
 };
 
-racer.ShipControls.prototype.reset = function(position, rotation)
+/** Puts the ship at a position, pointing along `heading`, at rest. */
+racer.ShipControls.prototype.place = function(x, y, z, heading)
 {
 	this.movement.set(0,0,0);
-	this.rotation.copy(rotation);
+	this.currentVelocity.set(0,0,0);
+	this.repulsionForce.set(0,0,0);
 	this.roll = 0.0;
 	this.drift = 0.0;
+	this.angular = 0.0;
 	this.speed = 0.0;
-	this.speedRatio = 0.0;
 	this.boost = 0.0;
-	this.shield = this.maxShield;
-	this.destroyed = false;
+	this.burst = 0.0;
+	this.falling = false;
+	this.collision.front = this.collision.left = this.collision.right = false;
 
-	this.dummy.position.copy(position);
-	this.quaternion.set(rotation.x, rotation.y, rotation.z, 1).normalize();
-	this.dummy.quaternion.set(0,0,0,1);
-	this.dummy.quaternion.multiplySelf(this.quaternion);
-
+	this.dummy.position.set(x, y, z);
+	this.dummy.quaternion.set(0, Math.sin(heading / 2), 0, Math.cos(heading / 2));
 	this.dummy.matrix.setPosition(this.dummy.position);
 	this.dummy.matrix.setRotationFromQuaternion(this.dummy.quaternion);
 
@@ -217,30 +203,69 @@ racer.ShipControls.prototype.reset = function(position, rotation)
 	this.mesh.applyMatrix(this.dummy.matrix);
 }
 
-racer.ShipControls.prototype.destroy = function()
+racer.ShipControls.prototype.reset = function()
 {
-	racer.Audio.play('destroyed');
-	racer.Audio.stop('bg');
-	racer.Audio.stop('wind');
-
-	this.active = false;
-	this.destroyed = true;
-	this.collision.front = false;
-	this.collision.left = false;
-	this.collision.right = false;
+	this.shield = this.maxShield;
+	this.destroyed = false;
+	this.speedFactor = 1.0;
+	this.damageFactor = 1.0;
+	this.invulnerable = false;
+	this.reversed = false;
+	this.inverted = false;
+	this.flip = 0.0;
+	this.steer = 0.0;
+	if(this.rival) this.releaseKeys();
 }
 
+racer.ShipControls.prototype.getHeading = function()
+{
+	return 2 * Math.atan2(this.dummy.quaternion.y, this.dummy.quaternion.w);
+}
+
+racer.ShipControls.prototype.damage = function(amount)
+{
+	if(this.invulnerable || this.destroyed) return;
+	this.shield -= amount * this.damageFactor;
+	if(this.shield <= 0.0) this.destroy();
+}
+
+racer.ShipControls.prototype.destroy = function()
+{
+	this.sound('play', 'destroyed');
+
+	this.shield = 0.0;
+	this.active = false;
+	this.destroyed = true;
+	this.collision.front = this.collision.left = this.collision.right = false;
+}
+
+/** Drops the ship off the track. The race puts it back. */
 racer.ShipControls.prototype.fall = function()
 {
+	if(this.falling) return;
 	this.active = false;
-	this.collision.front = false;
-	this.collision.left = false;
-	this.collision.right = false;
 	this.falling = true;
-	var self = this;
-	setTimeout(function(){
-		self.destroyed = true;
-	}, 1500);
+	this.collision.front = this.collision.left = this.collision.right = false;
+	this.sound('stop', 'boost');
+}
+
+racer.ShipControls.prototype.readSteering = function()
+{
+	var s = 0;
+
+	if(this.rival) s = this.steer;
+	else if(this.touchController != null)
+	{
+		s = -this.touchController.stickVector.x / 60;
+		this.key.forward = true;
+	}
+	else if(this.gamepadController != null && this.gamepadController.updateAvailable())
+		s = Math.abs(this.gamepadController.lstickx) > 0.1 ? -this.gamepadController.lstickx : 0;
+	else s = (this.key.left ? 1 : 0) - (this.key.right ? 1 : 0);
+
+	s = Math.max(-1, Math.min(1, s));
+	this.steer = s;
+	return this.reversed ? -s : s;
 }
 
 racer.ShipControls.prototype.update = function(dt)
@@ -251,7 +276,6 @@ racer.ShipControls.prototype.update = function(dt)
 		return;
 	}
 
-	this.rotation.y = 0;
 	this.movement.set(0,0,0);
 	this.drift += (0.0 - this.drift) * this.driftLerp;
 	this.angular += (0.0 - this.angular) * this.angularLerp * 0.5;
@@ -261,162 +285,122 @@ racer.ShipControls.prototype.update = function(dt)
 
 	if(this.active)
 	{
+		var steer = this.readSteering();
+		angularAmount += steer * this.angularSpeed * dt;
+		rollAmount -= steer * this.rollAngle;
 
-		if(this.touchController != null)
-		{
-			angularAmount -= this.touchController.stickVector.x/100 * this.angularSpeed * dt;
-			rollAmount += this.touchController.stickVector.x/100 * this.rollAngle;
-		}
-		else if(this.gamepadController != null && this.gamepadController.updateAvailable())
-		{
-			angularAmount -= this.gamepadController.lstickx * this.angularSpeed * dt;
-			rollAmount += this.gamepadController.lstickx * this.rollAngle;
-		}
-		else
-		{
-			if(this.key.left)
-			{
-				angularAmount += this.angularSpeed * dt;
-				rollAmount -= this.rollAngle;
-			}
-			if(this.key.right)
-			{
-				angularAmount -= this.angularSpeed * dt;
-				rollAmount += this.rollAngle;
-			}
-		}
+		this.speed += (this.key.forward ? this.thrust : -this.airResist) * dt;
 
-		if(this.key.forward)
-			this.speed += this.thrust * dt;
-		else
-			this.speed -= this.airResist * dt;
-		if(this.key.ltrigger)
+		// Air brakes: side is 1 for left, -1 for right
+		var left = this.reversed ? this.key.rtrigger : this.key.ltrigger;
+		var right = this.reversed ? this.key.ltrigger : this.key.rtrigger;
+
+		for(var side = 1; side >= -1; side -= 2)
 		{
-			if(this.key.left)
-				angularAmount += this.airAngularSpeed * dt;
-			else
-				angularAmount += this.airAngularSpeed * 0.5 * dt;
+			if(!(side > 0 ? left : right)) continue;
+
+			angularAmount += side * this.airAngularSpeed * (steer * side > 0.2 ? 1 : 0.5) * dt;
 			this.speed -= this.airBrake * dt;
-			this.drift += (this.airDrift - this.drift) * this.driftLerp;
+			this.drift += (side * this.airDrift - this.drift) * this.driftLerp;
 			this.movement.x += this.speed * this.drift * dt;
-			if(this.drift > 0.0)
-				this.movement.z -= this.speed * this.drift * dt;
-			rollAmount -= this.rollAngle * 0.7;
-		}
-		if(this.key.rtrigger)
-		{
-			if(this.key.right)
-				angularAmount -= this.airAngularSpeed * dt;
-			else
-				angularAmount -= this.airAngularSpeed * 0.5 * dt;
-			this.speed -= this.airBrake * dt;
-			this.drift += (-this.airDrift - this.drift) * this.driftLerp;
-			this.movement.x += this.speed * this.drift * dt;
-			if(this.drift < 0.0)
-				this.movement.z += this.speed * this.drift * dt;
-			rollAmount += this.rollAngle * 0.7;
+			if(this.drift * side > 0.0) this.movement.z -= this.speed * Math.abs(this.drift) * dt;
+			rollAmount -= side * this.rollAngle * 0.7;
 		}
 	}
+
+	else this.speed *= Math.pow(0.97, dt); // coast to a stop
 
 	this.angular += (angularAmount - this.angular) * this.angularLerp;
-	this.rotation.y = this.angular;
 
-	this.speed = Math.max(0.0, Math.min(this.speed, this.maxSpeed));
-	this.speedRatio = this.speed / this.maxSpeed;
-	this.movement.z += this.speed * dt;
+	var top = this.maxSpeed * this.speedFactor;
+	if(this.speed > top) this.speed = Math.max(top, this.speed - 0.06 * dt);
+	this.speed = Math.max(0.0, this.speed);
 
-	if(this.repulsionForce.isZero())
-	{
-		this.repulsionForce.set(0,0,0);
-	}
-	else
+	this.burst = Math.max(0, this.burst - 0.035 * dt);
+	this.movement.z += (this.speed + this.burst) * dt;
+
+	if(!this.repulsionForce.isZero())
 	{
 		if(this.repulsionForce.z != 0.0) this.movement.z = 0;
 		this.movement.addSelf(this.repulsionForce);
 		this.repulsionForce.lerpSelf(this.zero, dt > 1.5 ? this.repulsionLerp*2 : this.repulsionLerp);
 	}
 
-	this.collisionPreviousPosition.copy(this.dummy.position);
+	this.previousPosition.copy(this.dummy.position);
 
 	this.boosterCheck(dt);
 
 	this.dummy.translateX(this.movement.x);
 	this.dummy.translateZ(this.movement.z);
 
-
 	this.heightCheck(dt);
 	this.dummy.translateY(this.movement.y);
 
-	this.currentVelocity.copy(this.dummy.position).subSelf(this.collisionPreviousPosition);
+	this.currentVelocity.copy(this.dummy.position).subSelf(this.previousPosition);
 
 	this.collisionCheck(dt);
 
-	this.quaternion.set(this.rotation.x, this.rotation.y, this.rotation.z, 1).normalize();
+	this.quaternion.set(0, this.angular, 0, 1).normalize();
 	this.dummy.quaternion.multiplySelf(this.quaternion);
 
 	this.dummy.matrix.setPosition(this.dummy.position);
 	this.dummy.matrix.setRotationFromQuaternion(this.dummy.quaternion);
 
-	if(this.shield <= 0.0)
-	{
-		this.shield = 0.0;
-		this.destroy();
-	}
-
-	if(this.mesh != null)
-	{
-		this.mesh.matrix.identity();
-
-		// Gradient (Mesh only, no dummy physics impact)
-		var gradientDelta = (this.gradientTarget - this.gradient) * this.gradientLerp;
-		if(Math.abs(gradientDelta) > this.epsilon) this.gradient += gradientDelta;
-		if(Math.abs(this.gradient) > this.epsilon)
-		{
-			this.gradientAxis.set(1,0,0);
-			this.mesh.matrix.rotateByAxis(this.gradientAxis, this.gradient);
-		}
-
-		// Tilting (Idem)
-		var tiltDelta = (this.tiltTarget - this.tilt) * this.tiltLerp;
-		if(Math.abs(tiltDelta) > this.epsilon) this.tilt += tiltDelta;
-		if(Math.abs(this.tilt) > this.epsilon)
-		{
-			this.tiltAxis.set(0,0,1);
-			this.mesh.matrix.rotateByAxis(this.tiltAxis, this.tilt);
-		}
-
-		// Rolling (Idem)
-		var rollDelta = (rollAmount - this.roll) * this.rollLerp;
-		if(Math.abs(rollDelta) > this.epsilon) this.roll += rollDelta;
-		if(Math.abs(this.roll) > this.epsilon)
-		{
-			this.rollAxis.copy(this.rollDirection);
-			this.mesh.matrix.rotateByAxis(this.rollAxis, this.roll);
-		}
-
-		this.mesh.applyMatrix(this.dummy.matrix);
-		this.mesh.updateMatrixWorld(true);
-	}
+	this.pose(rollAmount);
 };
+
+/** Leans the visible ship. Has no effect on the physics. */
+racer.ShipControls.prototype.pose = function(rollAmount)
+{
+	this.mesh.matrix.identity();
+
+	var d = (this.gradientTarget - this.gradient) * this.gradientLerp;
+	if(Math.abs(d) > this.epsilon) this.gradient += d;
+	if(Math.abs(this.gradient) > this.epsilon)
+	{
+		this.gradientAxis.set(1,0,0);
+		this.mesh.matrix.rotateByAxis(this.gradientAxis, this.gradient);
+	}
+
+	d = (this.tiltTarget - this.tilt) * this.tiltLerp;
+	if(Math.abs(d) > this.epsilon) this.tilt += d;
+	if(Math.abs(this.tilt) > this.epsilon)
+	{
+		this.tiltAxis.set(0,0,1);
+		this.mesh.matrix.rotateByAxis(this.tiltAxis, this.tilt);
+	}
+
+	d = (rollAmount - this.roll) * this.rollLerp;
+	if(Math.abs(d) > this.epsilon) this.roll += d;
+	this.flip += ((this.inverted ? Math.PI : 0) - this.flip) * 0.08;
+	if(Math.abs(this.roll) + this.flip > 0.0001)
+	{
+		this.rollAxis.set(0,0,1);
+		this.mesh.matrix.rotateByAxis(this.rollAxis, this.roll + this.flip);
+	}
+
+	this.mesh.applyMatrix(this.dummy.matrix);
+	this.mesh.updateMatrixWorld(true);
+}
+
+racer.ShipControls.prototype.mapX = function(map, ratio, x) { return map.pixels.width / 2 + x * ratio; }
+racer.ShipControls.prototype.mapZ = function(map, ratio, z) { return map.pixels.height / 2 + z * ratio; }
 
 racer.ShipControls.prototype.boosterCheck = function(dt)
 {
-	if(!this.collisionMap || !this.collisionMap.loaded)
-		return false;
-
-	this.boost -= this.boosterDecay * dt;
-	if(this.boost < 0){
-		this.boost = 0.0;
-		racer.Audio.stop('boost');
+	if(this.boost > 0)
+	{
+		this.boost = Math.max(0, this.boost - this.boosterDecay * dt);
+		if(this.boost == 0) this.sound('stop', 'boost');
 	}
 
-	var x = Math.round(this.collisionMap.pixels.width/2 + this.dummy.position.x * this.collisionPixelRatio);
-	var z = Math.round(this.collisionMap.pixels.height/2 + this.dummy.position.z * this.collisionPixelRatio);
-
+	var x = Math.round(this.mapX(this.collisionMap, this.collisionPixelRatio, this.dummy.position.x));
+	var z = Math.round(this.mapZ(this.collisionMap, this.collisionPixelRatio, this.dummy.position.z));
 	var color = this.collisionMap.getPixel(x, z);
 
-	if(color.r == 255 && color.g < 127 && color.b < 127) {
-		racer.Audio.play('boost');
+	if(this.active && color.r == 255 && color.g < 127 && color.b < 127)
+	{
+		if(this.boost < this.boosterSpeed * 0.9) this.sound('play', 'boost');
 		this.boost = this.boosterSpeed;
 	}
 
@@ -425,183 +409,136 @@ racer.ShipControls.prototype.boosterCheck = function(dt)
 
 racer.ShipControls.prototype.collisionCheck = function(dt)
 {
-	if(!this.collisionDetection || !this.collisionMap || !this.collisionMap.loaded)
-		return false;
-
-	if(this.shieldDelay > 0)
-		this.shieldDelay -= dt;
-
 	this.collision.left = false;
 	this.collision.right = false;
 	this.collision.front = false;
 
-	var x = Math.round(this.collisionMap.pixels.width/2 + this.dummy.position.x * this.collisionPixelRatio);
-	var z = Math.round(this.collisionMap.pixels.height/2 + this.dummy.position.z * this.collisionPixelRatio);
-	var pos = new THREE.Vector3(x, 0, z);
+	var map = this.collisionMap;
+	var x = Math.round(this.mapX(map, this.collisionPixelRatio, this.dummy.position.x));
+	var z = Math.round(this.mapZ(map, this.collisionPixelRatio, this.dummy.position.z));
+	var wall = map.getPixelBilinear(x, z).r;
 
-	var collision = this.collisionMap.getPixelBilinear(x, z);
+	this.wallWait -= dt;
 
-	if(collision.r < 255)
+	if(wall >= 255) return;
+
+	// One scrape lasts many frames: charge for it at intervals, not every frame
+	if(this.wallWait <= 0)
 	{
-		racer.Audio.play('crash');
+		var sr = this.getRealSpeed() / this.maxSpeed;
+		this.damage(sr * sr * 0.55 * this.shieldDamage);
+		this.sound('play', 'crash');
+		this.wallWait = 14;
+	}
 
-		// Shield
-		var sr = (this.getRealSpeed() / this.maxSpeed);
-		this.shield -= sr * sr * 0.8 * this.shieldDamage;
+	// Compare both sides to see where the wall is
+	this.repulsionVLeft.set(1,0,0);
+	this.repulsionVRight.set(-1,0,0);
+	this.dummy.matrix.rotateAxis(this.repulsionVLeft);
+	this.dummy.matrix.rotateAxis(this.repulsionVRight);
+	this.repulsionVLeft.multiplyScalar(this.repulsionVScale);
+	this.repulsionVRight.multiplyScalar(this.repulsionVScale);
 
-		// Repulsion
-		this.repulsionVLeft.set(1,0,0);
-		this.repulsionVRight.set(-1,0,0);
-		this.dummy.matrix.rotateAxis(this.repulsionVLeft);
-		this.dummy.matrix.rotateAxis(this.repulsionVRight);
-		this.repulsionVLeft.multiplyScalar(this.repulsionVScale);
-		this.repulsionVRight.multiplyScalar(this.repulsionVScale);
+	var lCol = map.getPixel(Math.round(x + this.repulsionVLeft.x), Math.round(z + this.repulsionVLeft.z)).r;
+	var rCol = map.getPixel(Math.round(x + this.repulsionVRight.x), Math.round(z + this.repulsionVRight.z)).r;
+	var amount = Math.max(0.8, Math.min(this.repulsionCap, this.speed * this.repulsionRatio));
 
-		var lPos = this.repulsionVLeft.addSelf(pos);
-		var rPos = this.repulsionVRight.addSelf(pos);
-		var lCol = this.collisionMap.getPixel(Math.round(lPos.x), Math.round(lPos.z)).r;
-		var rCol = this.collisionMap.getPixel(Math.round(rPos.x), Math.round(rPos.z)).r;
-
-		this.repulsionAmount = Math.max(0.8,
-			Math.min(this.repulsionCap,
-				this.speed * this.repulsionRatio
-				)
-			);
-
-		if(rCol > lCol)
-		{// Repulse right
-			this.repulsionForce.x += -this.repulsionAmount;
-			this.collision.left = true;
-		}
-		else if(rCol < lCol)
-		{// Repulse left
-			this.repulsionForce.x += this.repulsionAmount;
-			this.collision.right = true;
-		}
-		else
-		{
-			this.repulsionForce.z += -this.repulsionAmount*4;
-			this.collision.front = true;
-			this.speed = 0;
-		}
-
-		// DIRTY GAMEOVER
-		if(rCol < 128 && lCol < 128)
-		{
-			var fCol = this.collisionMap.getPixel(Math.round(pos.x+2), Math.round(pos.z+2)).r;
-			if(fCol < 128)
-			{
-				this.fall();
-			}
-		}
-
-		this.speed *= this.collisionSpeedDecrease;
-		this.speed *= (1-this.collisionSpeedDecreaseCoef*(1-collision.r/255));
-		this.boost = 0;
-
-		return true;
+	if(rCol > lCol)
+	{
+		this.repulsionForce.x -= amount;
+		this.collision.left = true;
+	}
+	else if(rCol < lCol)
+	{
+		this.repulsionForce.x += amount;
+		this.collision.right = true;
 	}
 	else
 	{
-		return false;
+		this.repulsionForce.z -= amount * 4;
+		this.collision.front = true;
+		this.speed = 0;
 	}
+
+	// Off the track altogether
+	if(rCol < 128 && lCol < 128 && map.getPixel(x + 2, z + 2).r < 128) this.fall();
+
+	this.speed *= this.collisionSpeedDecrease;
+	this.speed *= (1 - this.collisionSpeedDecreaseCoef * (1 - wall / 255));
+	this.burst *= 0.5;
+	if(this.boost > 0)
+	{
+		this.boost = 0;
+		this.sound('stop', 'boost');
+	}
+}
+
+racer.ShipControls.prototype.heightAt = function(x, z)
+{
+	return this.heightMap.getPixelFBilinear(
+		this.mapX(this.heightMap, this.heightPixelRatio, x),
+		this.mapZ(this.heightMap, this.heightPixelRatio, z)
+	) / this.heightScale + this.heightBias;
 }
 
 racer.ShipControls.prototype.heightCheck = function(dt)
 {
-	if(!this.heightMap || !this.heightMap.loaded)
-		return false;
+	var OUT = 16777; // white on the height map: no track here
+	var p = this.dummy.position;
+	var height = this.heightAt(p.x, p.z);
 
-	var x = this.heightMap.pixels.width/2 + this.dummy.position.x * this.heightPixelRatio;
-	var z = this.heightMap.pixels.height/2 + this.dummy.position.z * this.heightPixelRatio;
-	var height = this.heightMap.getPixelFBilinear(x, z) / this.heightScale + this.heightBias;
-
-	if(height < 16777)
+	if(height < OUT)
 	{
-		var delta = (height - this.dummy.position.y);
-
-		if(delta > 0)
-		{
-			this.movement.y += delta;
-		}
-		else
-		{
-			this.movement.y += delta * this.heightLerp;
-		}
+		var delta = height - p.y;
+		this.movement.y += delta > 0 ? delta : delta * this.heightLerp;
 	}
 
-	// gradient
+	// Nose up or down
 	this.gradientVector.set(0,0,5);
 	this.dummy.matrix.rotateAxis(this.gradientVector);
-	this.gradientVector.addSelf(this.dummy.position);
+	this.gradientVector.addSelf(p);
+	var ahead = this.heightAt(this.gradientVector.x, this.gradientVector.z);
+	if(ahead < OUT) this.gradientTarget = -Math.atan2(ahead - height, 5.0) * this.gradientScale;
 
-	x = this.heightMap.pixels.width/2 + this.gradientVector.x * this.heightPixelRatio;
-	z = this.heightMap.pixels.height/2 + this.gradientVector.z * this.heightPixelRatio;
-
-	var nheight = this.heightMap.getPixelFBilinear(x, z) / this.heightScale + this.heightBias;
-
-	if(nheight < 16777)
-		this.gradientTarget = -Math.atan2(nheight-height, 5.0)*this.gradientScale;
-
-	// tilt
+	// Banking; if the left side is off the map, use the right
 	this.tiltVector.set(5,0,0);
 	this.dummy.matrix.rotateAxis(this.tiltVector);
-	this.tiltVector.addSelf(this.dummy.position);
-
-	x = this.heightMap.pixels.width/2 + this.tiltVector.x * this.heightPixelRatio;
-	z = this.heightMap.pixels.height/2 + this.tiltVector.z * this.heightPixelRatio;
-
-	nheight = this.heightMap.getPixelFBilinear(x, z) / this.heightScale + this.heightBias;
-
-	if(nheight >= 16777) // If right project out of bounds, try left projection
+	this.tiltVector.addSelf(p);
+	var side = this.heightAt(this.tiltVector.x, this.tiltVector.z);
+	if(side >= OUT)
 	{
-		this.tiltVector.subSelf(this.dummy.position).multiplyScalar(-1).addSelf(this.dummy.position);
-
-		x = this.heightMap.pixels.width/2 + this.tiltVector.x * this.heightPixelRatio;
-		z = this.heightMap.pixels.height/2 + this.tiltVector.z * this.heightPixelRatio;
-
-		nheight = this.heightMap.getPixelFBilinear(x, z) / this.heightScale + this.heightBias;
+		this.tiltVector.subSelf(p).multiplyScalar(-1).addSelf(p);
+		side = this.heightAt(this.tiltVector.x, this.tiltVector.z);
 	}
-
-	if(nheight < 16777)
-		this.tiltTarget = Math.atan2(nheight-height, 5.0)*this.tiltScale;
+	if(side < OUT) this.tiltTarget = Math.atan2(side - height, 5.0) * this.tiltScale;
 };
 
 racer.ShipControls.prototype.getRealSpeed = function(scale)
 {
-	return Math.round(
-		(this.speed+this.boost)
-		* (scale == undefined ? 1 : scale)
-	);
-};
-
-racer.ShipControls.prototype.getRealSpeedRatio = function()
-{
-	return Math.min(
-		this.maxSpeed,
-		this.speed+this.boost
-	) / this.maxSpeed;
+	return Math.round((this.speed + this.boost + this.burst) * (scale == undefined ? 1 : scale));
 };
 
 racer.ShipControls.prototype.getSpeedRatio = function()
 {
-	return (this.speed+this.boost)/ this.maxSpeed;
+	return (this.speed + this.boost + this.burst) / this.maxSpeed;
+};
+
+racer.ShipControls.prototype.getRealSpeedRatio = function()
+{
+	return Math.min(1, this.getSpeedRatio());
 };
 
 racer.ShipControls.prototype.getBoostRatio = function()
 {
-	return this.boost / this.boosterSpeed;
+	return Math.min(1.3, (this.boost + this.burst) / this.boosterSpeed);
 };
 
 racer.ShipControls.prototype.getShieldRatio = function()
 {
-	return this.shield / this.maxShield;
+	return Math.max(0, this.shield / this.maxShield);
 };
 
 racer.ShipControls.prototype.getShield = function(scale)
 {
-	return Math.round(
-		this.shield
-		* (scale == undefined ? 1 : scale)
-	);
+	return Math.round(Math.max(0, this.shield) * (scale == undefined ? 1 : scale));
 };
