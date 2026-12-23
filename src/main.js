@@ -665,8 +665,11 @@
 		if(!net || !net.host || net.racing) return;
 		var paints = {}, list = net.players.map(function(p)
 		{
-			paints[p.skin] = true;
-			return {human: true, owner: p.id, name: p.name, ship: p.ship, skin: p.skin, trail: p.trail};
+			// Everyone in their own colour: a repeat gets the next free paint
+			var skin = p.skin;
+			for(var n = 0; paints[skin] && n < racer.Skins.ships.length; n++) skin = (skin + 1) % racer.Skins.ships.length;
+			paints[skin] = true;
+			return {human: true, owner: p.id, name: p.name, ship: p.ship, skin: skin, trail: p.trail};
 		});
 		if(net.plan.bots)
 		{
