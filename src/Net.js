@@ -15,14 +15,14 @@ racer.Net = function(events)
 	this.code = null;
 	this.links = {};       // host: every guest's connection; guest: just the host's
 	this.players = [];     // [{id, name, ship, skin, trail}], the host first
-	this.plan = {mode: 'rivals', track: 'Nightfall', bots: true};
+	this.plan = {mode: 'rivals', track: 'Nightfall'};
 	this.racing = false;
 	this.pings = {};
 	this.closed = false;
 }
 
 racer.Net.MAX = 6;
-racer.Net.PREFIX = 'skyferro-2-'; // change when rooms stop understanding older copies
+racer.Net.PREFIX = 'skyferro-3-'; // change when rooms stop understanding older copies
 racer.Net.MODES = ['rivals', 'collapse', 'boss'];
 
 racer.Net.newCode = function()
@@ -73,6 +73,7 @@ racer.Net.prototype.close = function()
 {
 	this.closed = true;
 	clearInterval(this.pinger);
+	clearInterval(this.watch);
 	clearTimeout(this.patience);
 	if(this.room) this.room.leave().catch(function() {});
 }
@@ -146,7 +147,34 @@ racer.Net.prototype.met = function(id)
 racer.Net.prototype.lost = function(id)
 {
 	if(this.host) return this.gone(id);
-	if(this.links.host && this.links.host.peer == id) this.fail('The host left, so the room is closed.');
+	var host = this.links.host;
+	if(!host || host.peer != id) return;
+
+	// The host left: the player who has been here longest takes over, on every screen alike
+	this.players = this.players.filter(function(p) { return p.id != id; });
+	var heir = this.players[0];
+	if(!heir) return this.fail('The host left, so the room is closed.');
+	if(heir.id == this.id) this.promote();
+	else
+	{
+		this.links.host = this.wire(heir.id);
+		this.lastHeard = performance.now();
+	}
+	this.on.left(id, heir.id);
+	this.on.change();
+}
+
+/** This player runs the room from now on. */
+racer.Net.prototype.promote = function()
+{
+	var self = this;
+	this.host = true;
+	this.links = {};
+	clearInterval(this.watch);
+	this.players.forEach(function(p) { if(p.id != self.id) self.links[p.id] = self.wire(p.id); });
+	this.startPings();
+	this.shareLobby();
+	this.on.promoted();
 }
 
 racer.Net.prototype.heard = function(m, from)
@@ -161,10 +189,12 @@ racer.Net.prototype.heard = function(m, from)
 		if(m.v != racer.Net.PREFIX) return this.fail('This room runs a different version of the game. Refresh the page.');
 		clearTimeout(this.patience);
 		host = this.links.host = this.wire(from);
+		this.watchHost();
 		host.send(Object.assign({t: 'hi', v: racer.Net.PREFIX}, racer.Net.cleanLook(this.look)));
 		return;
 	}
 	if(from != host.peer) return; // other guests only speak through the host
+	this.lastHeard = performance.now();
 
 	if(m.t == 'lobby')
 	{
@@ -203,6 +233,18 @@ racer.Net.prototype.fromGuest = function(m, from)
 	else this.on.message(m, from);
 }
 
+/** Guest: the host pings every 2 s, so half a minute of silence means the way to the room is gone. */
+racer.Net.prototype.watchHost = function()
+{
+	var self = this;
+	this.lastHeard = performance.now();
+	clearInterval(this.watch);
+	this.watch = setInterval(function()
+	{
+		if(!self.host && performance.now() - self.lastHeard > 30000) self.fail('Lost the connection to the room.');
+	}, 1000);
+}
+
 racer.Net.prototype.refuse = function(c, why)
 {
 	c.send({t: 'no', why: why});
@@ -226,8 +268,7 @@ racer.Net.cleanPlan = function(p)
 	p = p || {};
 	return {
 		mode: racer.Net.MODES.indexOf(p.mode) < 0 ? 'rivals' : p.mode,
-		track: racer.Maps.indexOf(p.track) < 0 ? racer.Maps[0] : p.track,
-		bots: p.bots !== false
+		track: racer.Maps.indexOf(p.track) < 0 ? racer.Maps[0] : p.track
 	};
 }
 
@@ -269,6 +310,7 @@ racer.Net.prototype.send = function(m)
 racer.Net.prototype.startPings = function()
 {
 	var self = this;
+	clearInterval(this.pinger);
 	this.pinger = setInterval(function()
 	{
 		for(var id in self.links) self.toOne(id, {t: 'ping', at: performance.now(), half: Math.round((self.pings[id] || 60) / 2)});

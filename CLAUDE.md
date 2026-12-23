@@ -63,6 +63,7 @@ Run from this folder and open http://127.0.0.1:8000. Controls are in `README.md`
 - 2026-12-21: E is now the ship power and Q fuses; they were spare air brake keys.
 - 2026-12-21: On localhost the game runs in demo mode (`Save.demo`): endless Volts, ships reset on refresh, no training race, separate record. `?demo=0` plays it normally. Off by itself on any other address.
 - 2026-12-22: Multiplayer is peer to peer so the site stays static with no server or cost. 2026-12-23: PeerJS's single free broker (0.peerjs.com) refused browser connections from our network, so meeting moved to Trystero over many Nostr relays at once. Bump `Net.PREFIX` when the room protocol changes. Each browser flies its own ship and judges hits on it; the host flies bots and the boss, calls knockouts and the end. Standard ship stats in rooms. Room link `#room=<6 letters>`. No TURN server yet (STUN only): a few strict networks will fail; a paid TURN can go in `Net.connect` as `turnConfig`.
+- 2026-12-23: Bots only when the host is alone in the room; with 2+ people it's people only. A player who leaves mid race disappears ("Left"), no bot replaces them. If the host leaves, the longest-waiting player becomes host (`Net.promote`, same on every screen) and takes over the bots, boss, knockouts and the end; the room link keeps working.
 - 2026-12-22: Games are torn down in the page (`Game.dispose`, listeners on an AbortController, `EffectComposer.fresh`) so the room connection survives between races.
 
 ## Status

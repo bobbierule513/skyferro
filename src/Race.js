@@ -837,6 +837,23 @@ racer.Race.prototype.checkRules = function(ms)
 	if(this.state == 'racing' && !this.link && left.length == 1 && this.racers.length > 1) this.finish('survivor');
 }
 
+/** Someone in the room closed the game: their ship leaves the race. */
+racer.Race.prototype.quit = function(r)
+{
+	if(r.quit) return;
+	r.quit = true;
+	r.human = false;
+	if(!r.out) r.out = ++this.outCount;
+	var ship = r.ship;
+	ship.active = false;
+	ship.dummy.position.y = -90000;
+	ship.dummy.matrix.setPosition(ship.dummy.position);
+	r.mesh.updateMatrixWorld(true);
+	if(r.bubbleMesh) r.bubbleMesh.position.y = -90000;
+	if(r.trail) r.trail.mesh.visible = false;
+	if(this.panel) this.panel.feed(r.name + ' left', 'info');
+}
+
 /** The player is done. Alone that ends the race; in a room the others are still going. */
 racer.Race.prototype.arrive = function(how)
 {
@@ -889,6 +906,7 @@ racer.Race.prototype.finish = function(how)
 			player: r.player,
 			time: r.finishTime || null,
 			out: !!r.out,
+			left: !!r.quit,
 			wrecks: r.wrecks,
 			ship: r.kind,
 			damage: boss ? Math.round(r.bossHits) : null

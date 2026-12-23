@@ -448,7 +448,7 @@
 			dot.style.background = row.color;
 			$('result-rows').appendChild(el('li', row.player ? 'you' : '', [
 				el('b', '', row.place), dot, el('span', '', row.name + (row.wrecks ? '  +' + row.wrecks + ' wrecked' : '')),
-				el('span', '', row.damage !== null ? row.damage + ' damage' : row.out ? 'Out' : row.time ? format(row.time) : r.mode == 'collapse' ? 'Flying' : 'Racing')
+				el('span', '', row.left ? 'Left' : row.damage !== null ? row.damage + ' damage' : row.out ? 'Out' : row.time ? format(row.time) : r.mode == 'collapse' ? 'Flying' : 'Racing')
 			]));
 		});
 
@@ -555,11 +555,21 @@
 
 		hide('lobby-join');
 		$('lobby-status').textContent = joining ? 'Joining the room\u2026' : 'Making a room\u2026';
-		net = new racer.Net({change: showRoom, message: message, left: function(id)
+		net = new racer.Net({change: showRoom, message: message, left: function(id, heir)
 		{
+			// A player left: their ship goes with them; the host's bots go to the next host
 			delete loaded[id];
-			if(game && game.race && game.race.link) game.race.link.left(id);
-			if(net.racing) checkLoaded();
+			if(game && game.race && game.race.link)
+			{
+				game.race.link.left(id, heir);
+				if(net.host) net.toAll({t: 'quit', o: id, h: heir});
+			}
+			if(net.host && net.racing) checkLoaded();
+		}, promoted: function()
+		{
+			// The host left and this player now runs the room
+			if(game && game.race && game.race.panel) game.race.panel.feed('You are the host now', 'info');
+			if(game && game.race && game.race.state == 'idle' && net.racing) { clearTimeout(startTimer); startTimer = setTimeout(startAll, 8000); }
 		}, closed: roomClosed});
 		if(joining) net.join(joining, look);
 		else net.create(look);
@@ -620,8 +630,8 @@
 			dot.style.background = css(racer.Skins.ships[p.skin].marker || racer.Skins.ships[p.skin].color);
 			$('lobby-players').appendChild(el('li', p.id == net.id ? 'you' : '', [dot, el('b', '', p.name + (p.id == net.id ? ' (you)' : '')), el('span', '', racer.Ships.get(p.ship).name + (i == 0 ? ', host' : ''))]));
 		});
-		var empty = racer.Net.MAX - net.players.length;
-		if(empty) $('lobby-players').appendChild(el('li', 'bot', [el('i'), el('b', '', plan.bots ? '+ ' + empty + (empty == 1 ? ' bot' : ' bots') : empty + ' free ' + (empty == 1 ? 'place' : 'places')), el('span', '', '')]));
+		var empty = racer.Net.MAX - net.players.length, alone = net.players.length == 1;
+		if(empty) $('lobby-players').appendChild(el('li', 'bot', [el('i'), el('b', '', alone ? '+ ' + empty + ' bots until a friend joins' : empty + ' free ' + (empty == 1 ? 'place' : 'places')), el('span', '', '')]));
 
 		function change(key) { return function(value) { look[key] = me[key] = value; net.setLook(look); showRoom(); }; }
 		function set(key) { return function(value) { net.plan[key] = value; net.shareLobby(); }; }
@@ -631,18 +641,11 @@
 		pick($('lobby-modes'), racer.Net.MODES.map(function(m) { return {value: m, text: MODES[m].name, title: MODES[m].text}; }), plan.mode, !net.host, set('mode'));
 		pick($('lobby-maps'), racer.Maps.map(function(m) { return {value: m, text: m}; }), plan.track, !net.host, set('track'));
 
-		var bots = $('lobby-bots').firstChild;
-		bots.textContent = 'Fill empty places with bots: ' + (plan.bots ? 'yes' : 'no');
-		bots.disabled = !net.host;
-		bots.setAttribute('aria-checked', String(plan.bots));
-		bots.onclick = function() { set('bots')(!plan.bots); };
-
-		var enough = net.players.length > 1 || plan.bots;
 		$('lobby-start').style.display = net.host ? '' : 'none';
-		$('lobby-start').disabled = !enough || net.racing;
-		$('lobby-start').textContent = net.racing ? 'Race in progress' : 'Start race';
-		$('lobby-hint').textContent = !net.host ? 'Waiting for ' + net.players[0].name + ' to start the race.' :
-			!enough ? 'Waiting for a friend to join.' : 'You are the host: keep this tab open and in front while racing.';
+		$('lobby-start').disabled = net.racing;
+		$('lobby-start').textContent = net.racing ? 'Race in progress' : alone ? 'Race the bots' : 'Start race';
+		$('lobby-hint').textContent = !net.host ? 'Waiting for ' + net.players[0].name + ' (host) to start the race.' :
+			alone ? 'Bots race only while you are alone. As soon as a friend joins, it\u2019s people only.' : 'You are the host. If you leave, the next player takes over.';
 	}
 
 	$('invite-copy').onclick = function()
@@ -671,7 +674,7 @@
 			paints[skin] = true;
 			return {human: true, owner: p.id, name: p.name, ship: p.ship, skin: skin, trail: p.trail};
 		});
-		if(net.plan.bots)
+		if(list.length == 1) // bots only for someone racing alone
 		{
 			var free = racer.Skins.ships.map(function(s, i) { return i; }).filter(function(i) { return !paints[i]; });
 			for(var i = 0; list.length < racer.Net.MAX; i++)

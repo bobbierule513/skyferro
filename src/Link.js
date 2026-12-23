@@ -10,7 +10,7 @@ racer.Link = function(net, race)
 	this.net = net;
 	this.race = race;
 	this.me = net.id;
-	this.host = net.host;
+	Object.defineProperty(this, 'host', {get: function() { return net.host; }}); // can change mid race
 	this.wait = 0;
 	this.mineCount = 0;
 	this.firstHome = 0;
@@ -216,12 +216,7 @@ racer.Link.prototype.hear = function(m, from)
 		case 'emote': if(race.emotes && R[m.o]) race.emotes.show(R[m.o], racer.Emotes.LIST[m.e] || ''); break;
 
 		// From the host only
-		case 'own':
-			if(this.host || !R[m.r]) break;
-			R[m.r].owner = String(m.o);
-			R[m.r].name = racer.Net.cleanName(m.n);
-			if(race.emotes) race.emotes.rename(m.r);
-			break;
+		case 'quit': if(!this.host) this.left(String(m.o), String(m.h)); break;
 		case 'end': if(!this.host) race.finish(m.how == 'bosswin' || m.how == 'bosslose' ? m.how : null); break;
 	}
 }
@@ -245,22 +240,21 @@ racer.Link.prototype.event = function(m)
 
 // ---- Host
 
-/** A player left: their ship flies on as a bot. */
-racer.Link.prototype.left = function(id)
+/** A player left. Their own ship leaves the race; bots they flew (the host's) go to the heir. */
+racer.Link.prototype.left = function(id, heir)
 {
-	var self = this, race = this.race;
-	race.racers.forEach(function(r, i)
+	var race = this.race, me = this.me;
+	race.racers.forEach(function(r)
 	{
-		if(r.owner != id) return;
-		r.owner = self.me;
-		r.human = false;
-		r.name = racer.Net.cleanName(r.name.slice(0, 8) + ' bot');
-		r.ship.rival = true;
-		r.ship.releaseKeys();
-		if(r.sync) r.ship.speed = Math.min(6, r.sync.speed);
-		r.driver = new racer.Rival(race, r, 0.88);
-		if(race.emotes) race.emotes.rename(i);
-		self.send({t: 'own', r: i, o: self.me, n: r.name});
+		if(r.owner != id || r.quit) return;
+		if(r.human) return race.quit(r);
+		r.owner = heir;
+		if(heir == me)
+		{
+			// Flown here from now on, starting where it was last seen
+			r.ship.releaseKeys();
+			if(r.sync) r.ship.speed = Math.min(r.ship.maxSpeed, r.sync.speed);
+		}
 	});
 }
 
@@ -269,7 +263,7 @@ racer.Link.prototype.judge = function()
 {
 	var race = this.race;
 	if(!this.host || race.state != 'racing') return;
-	var people = race.racers.filter(function(r) { return r.human; });
+	var people = race.racers.filter(function(r) { return r.human && !r.quit; });
 	var home = people.filter(function(r) { return r.finishTime || r.out; });
 	if(home.length && !this.firstHome) this.firstHome = race.clock;
 
