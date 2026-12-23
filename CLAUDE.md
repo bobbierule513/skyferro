@@ -66,13 +66,13 @@ Run from this folder and open http://127.0.0.1:8000. Controls are in `README.md`
 - 2026-12-22: Games are torn down in the page (`Game.dispose`, listeners on an AbortController, `EffectComposer.fresh`) so the room connection survives between races.
 
 ## Status
-2026-12-21: The CrazyGames features are UNCOMMITTED until the user has tested them. Checked in headless Chromium: first visit, hangar, all five powers, boss, fusion, sabotage, payouts, damaged saves, races in every mode, layouts from 390x844 to 1366x768, 60 fps at 1280x720. Not tested by hand, nor on Safari, Firefox, a phone or a gamepad. 2026-12-22: Multiplayer built, also UNCOMMITTED; checked with 2 to 3 headless browsers through the real PeerJS service: lobby, all three modes, attacks, swap, mines, emojis, leaving, host leaving, back to the room and race again, 0 errors. Committed and live on GitHub Pages 2026-12-23; a 3-player race on the live site passed. First map download can take ~50 s, so the host waits up to 90 s for everyone. Not yet tried by real people on separate networks. Original backup: `MyGames/backups/HexGL-original-2026-12-14.tar.gz`.
+2026-12-21: The CrazyGames features are UNCOMMITTED until the user has tested them. Checked in headless Chromium: first visit, hangar, all five powers, boss, fusion, sabotage, payouts, damaged saves, races in every mode, layouts from 390x844 to 1366x768, 60 fps at 1280x720. Not tested by hand, nor on Safari, Firefox, a phone or a gamepad. 2026-12-22: Multiplayer built, also UNCOMMITTED; checked with 2 to 3 headless browsers through the real PeerJS service: lobby, all three modes, attacks, swap, mines, emojis, leaving, host leaving, back to the room and race again, 0 errors. Committed and live on GitHub Pages 2026-12-23. Tested live with 3 separate visible Chrome profiles (real GPU, 61 fps each): lobby sync, Rivals, Sky Collapse, Boss, emojis, leaving, rejoining mid race, host leaving, distinct colours, 0 errors. First map download can take ~50 s, so the host waits up to 90 s for everyone. Not yet tried by real people on separate networks. Original backup: `MyGames/backups/HexGL-original-2026-12-14.tar.gz`.
 
 ## Next
 - Tune with the user's feedback: prices, power strength, boss health (`Boss.reset`).
 - Before CrazyGames: add their SDK (saves, ads, gameplay events), and drop the link on the company logo in that build, since they don't allow cross-promotion.
 - Rewrite or clear the files marked non-commercial (`THIRD-PARTY-NOTICES.txt`) before earning money.
 - New title art and store covers showing the ships and the boss.
-- Live test of rooms on Vercel with real players; watch for connection failures on strict networks (would need a TURN service).
+- Faster first load (~50 s for a room's first race with an empty cache). Live test of rooms with real players; watch for connection failures on strict networks (would need a TURN service).
 - Later: online leaderboard. Needs a server, so ask before anything that costs money.
 - `css/title.png` is a render of the ship; redo it if the ship changes. Ship files are three.js JSON (format 3.1), so new models need converting.
