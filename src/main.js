@@ -551,7 +551,7 @@
 		look.name = racer.Net.cleanName($('pilot').value);
 		remember('name', look.name);
 		racer.Audio.unlock();
-		if(typeof Peer == 'undefined') { $('lobby-status').textContent = 'Multiplayer could not load. Refresh the page.'; return; }
+		if(typeof Trystero == 'undefined') { $('lobby-status').textContent = 'Multiplayer could not load. Refresh the page.'; return; }
 
 		hide('lobby-join');
 		$('lobby-status').textContent = joining ? 'Joining the room\u2026' : 'Making a room\u2026';

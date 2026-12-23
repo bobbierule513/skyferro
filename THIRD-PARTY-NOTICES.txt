@@ -44,9 +44,11 @@ MIT License (same terms as above), Copyright (c) 2010-2012 three.js authors.
 Files: libs/, and parts of src/Shaders.js. Authors named in the files:
 alteredq, mr.doob, zz85, davidedc. Modified: unused passes and shaders removed.
 
-## PeerJS 1.5.5
-https://github.com/peers/peerjs
-MIT License (same terms as above), Copyright (c) 2015 Michelle Bu and Eric Zhang, http://peerjs.com
-File: libs/peerjs-1.5.5.min.js, unmodified apart from its source-map comment.
-Used for races with friends: browsers connect to each other directly, introduced by the free
-PeerJS Cloud service (0.peerjs.com), with public STUN/TURN servers as fallback.
+## Trystero 0.27.0 (trystero, @trystero-p2p/core, @trystero-p2p/nostr)
+https://github.com/dmotz/trystero
+MIT License (same terms as above), Copyright (c) 2021 Dan Motzenbecker
+Includes @noble/secp256k1 3.3.0, https://github.com/paulmillr/noble-secp256k1
+MIT License (same terms as above), Copyright (c) 2019 Paul Miller (https://paulmillr.com)
+File: libs/trystero-nostr-0.27.0.min.js, the packages bundled and minified with esbuild, unmodified.
+Used for races with friends: browsers find each other through public Nostr relays, then
+connect directly (WebRTC), with public STUN servers.

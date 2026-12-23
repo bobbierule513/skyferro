@@ -22,7 +22,7 @@ racer.Net = function(events)
 }
 
 racer.Net.MAX = 6;
-racer.Net.PREFIX = 'skyferro-1-';
+racer.Net.PREFIX = 'skyferro-2-'; // change when rooms stop understanding older copies
 racer.Net.MODES = ['rivals', 'collapse', 'boss'];
 
 racer.Net.newCode = function()
@@ -73,101 +73,140 @@ racer.Net.prototype.close = function()
 {
 	this.closed = true;
 	clearInterval(this.pinger);
-	clearTimeout(this.again);
-	clearTimeout(this.back);
-	if(this.peer) this.peer.destroy();
+	clearTimeout(this.patience);
+	if(this.room) this.room.leave().catch(function() {});
 }
 
-/** Opens a room. The free matchmaking service drops some connections, so it tries again. */
+/**
+ * Joins the room's meeting place. Players find each other through several public relays at
+ * once (Trystero over Nostr), so one relay being down or refusing doesn't matter; after that
+ * they talk directly, browser to browser.
+ */
+racer.Net.prototype.connect = function(ready)
+{
+	var self = this;
+	this.room = Trystero.joinRoom({appId: 'skyferro.careernetwork.co', identity: 'none'}, racer.Net.PREFIX + this.code);
+	this.act = this.room.makeAction('m');
+	this.act.onMessage(function(m, c) { if(!self.closed) self.heard(m, c.peerId); });
+	this.room.onPeerJoin(function(c) { if(!self.closed) self.met(c.peerId); });
+	this.room.onPeerLeave(function(c) { if(!self.closed) self.lost(c.peerId); });
+	this.room.getSelf().then(function(me)
+	{
+		if(self.closed) return;
+		self.id = me.peerId;
+		ready();
+	}, function() { self.fail('Could not start the connection. Refresh the page and try again.'); });
+}
+
+/** A way to talk to one other player. */
+racer.Net.prototype.wire = function(id)
+{
+	var self = this;
+	return {peer: id, open: true, send: function(m)
+	{
+		if(!self.closed && this.open) self.act.send(m, {target: id}).catch(function() {});
+	}};
+}
+
+/** Opens a room. */
 racer.Net.prototype.create = function(look)
 {
 	var self = this;
 	this.host = true;
 	this.code = racer.Net.newCode();
-	this.giveUp = performance.now() + 30000;
-
-	function attempt()
+	this.connect(function()
 	{
-		if(self.closed) return;
-		var peer = self.peer = new Peer(racer.Net.PREFIX + self.code);
-		peer.on('open', function(id)
-		{
-			if(peer != self.peer) return;
-			self.id = id;
-			if(!self.players.length) self.players = [Object.assign({id: id}, racer.Net.cleanLook(look))];
-			self.on.change();
-		});
-		peer.on('connection', function(c) { if(peer == self.peer) self.welcome(c); });
-		peer.on('disconnected', function() { if(peer == self.peer) self.rejoin(); });
-		peer.on('error', function(e)
-		{
-			if(peer != self.peer || e.type == 'peer-unavailable') return;
-			if(self.id) return self.rejoin(); // already up: only the introductions are down
-			if(e.type == 'unavailable-id') self.code = racer.Net.newCode();
-			self.retry(attempt, 'Could not reach the matchmaking service. Check your connection and try again.');
-		});
-	}
-	attempt();
+		self.players = [Object.assign({id: self.id}, racer.Net.cleanLook(look))];
+		self.on.change();
+	});
 	this.startPings();
 }
 
-/** Tries something again in a moment, until it's been too long. */
-racer.Net.prototype.retry = function(attempt, why)
+/** Joins a room by its code. */
+racer.Net.prototype.join = function(code, look)
 {
 	var self = this;
-	if(this.closed) return;
-	if(performance.now() > this.giveUp) return this.fail(why);
-	if(this.peer && !this.peer.destroyed) this.peer.destroy();
-	clearTimeout(this.again);
-	this.again = setTimeout(attempt, 1200);
+	this.code = code;
+	this.look = look;
+	this.connect(function() {});
+	this.patience = setTimeout(function()
+	{
+		if(!self.links.host) self.fail('Could not find the room. The host may have left, or a strict network (office, school, VPN) is blocking it.');
+	}, 30000);
 }
 
-/** Host: back to the matchmaking service, so new players can still find the room. Races carry on meanwhile. */
-racer.Net.prototype.rejoin = function()
+/** Another browser arrived in the room. The host says who it is; everyone else waits to hear. */
+racer.Net.prototype.met = function(id)
 {
-	var self = this;
-	clearTimeout(this.back);
-	this.back = setTimeout(function()
-	{
-		if(!self.closed && self.peer.disconnected && !self.peer.destroyed) self.peer.reconnect();
-	}, 2000);
+	if(!this.host) return;
+	this.links[id] = this.wire(id);
+	this.links[id].send({t: 'host', v: racer.Net.PREFIX});
 }
 
-/** Host: a new connection. */
-racer.Net.prototype.welcome = function(c)
+racer.Net.prototype.lost = function(id)
 {
-	var self = this;
-	c.on('open', function() { self.links[c.peer] = c; });
-	c.on('data', function(m)
+	if(this.host) return this.gone(id);
+	if(this.links.host && this.links.host.peer == id) this.fail('The host left, so the room is closed.');
+}
+
+racer.Net.prototype.heard = function(m, from)
+{
+	if(!m || typeof m != 'object') return;
+	if(this.host) return this.fromGuest(m, from);
+
+	var host = this.links.host;
+	if(!host)
 	{
-		if(!m || typeof m != 'object') return;
-		var known = self.players.filter(function(p) { return p.id == c.peer; })[0];
-		if(m.t == 'hi')
-		{
-			if(known) return;
-			if(m.v != racer.Net.PREFIX) return self.refuse(c, 'This room runs a different version of the game. Refresh the page.');
-			if(self.players.length >= racer.Net.MAX) return self.refuse(c, 'This room is full.');
-			self.players.push(Object.assign({id: c.peer}, racer.Net.cleanLook(m)));
-			self.shareLobby();
-			return;
-		}
-		if(!known) return;
-		if(m.t == 'me')
-		{
-			Object.assign(known, racer.Net.cleanLook(m));
-			self.shareLobby();
-		}
-		else if(m.t == 'pong') self.pings[c.peer] = Math.min(1000, performance.now() - m.at);
-		else self.on.message(m, c.peer);
-	});
-	c.on('close', function() { self.gone(c.peer); });
-	c.on('error', function() { self.gone(c.peer); });
+		if(m.t != 'host') return;
+		if(m.v != racer.Net.PREFIX) return this.fail('This room runs a different version of the game. Refresh the page.');
+		clearTimeout(this.patience);
+		host = this.links.host = this.wire(from);
+		host.send(Object.assign({t: 'hi', v: racer.Net.PREFIX}, racer.Net.cleanLook(this.look)));
+		return;
+	}
+	if(from != host.peer) return; // other guests only speak through the host
+
+	if(m.t == 'lobby')
+	{
+		this.players = (Array.isArray(m.players) ? m.players : []).slice(0, racer.Net.MAX).map(function(p) { return Object.assign({id: String(p.id)}, racer.Net.cleanLook(p)); });
+		this.plan = racer.Net.cleanPlan(m.plan);
+		this.racing = !!m.racing;
+		this.on.change();
+	}
+	else if(m.t == 'ping') { host.send({t: 'pong', at: m.at}); this.delay = Math.max(0, Math.min(500, Number(m.half) || 0)); }
+	else if(m.t == 'no') this.fail(racer.Net.cleanWords(m.why));
+	else this.on.message(m, 'host');
+}
+
+/** Host: a message from a guest. */
+racer.Net.prototype.fromGuest = function(m, from)
+{
+	var c = this.links[from];
+	if(!c) return;
+	var known = this.players.filter(function(p) { return p.id == from; })[0];
+	if(m.t == 'hi')
+	{
+		if(known) return;
+		if(m.v != racer.Net.PREFIX) return this.refuse(c, 'This room runs a different version of the game. Refresh the page.');
+		if(this.players.length >= racer.Net.MAX) return this.refuse(c, 'This room is full.');
+		this.players.push(Object.assign({id: from}, racer.Net.cleanLook(m)));
+		this.shareLobby();
+		return;
+	}
+	if(!known) return;
+	if(m.t == 'me')
+	{
+		Object.assign(known, racer.Net.cleanLook(m));
+		this.shareLobby();
+	}
+	else if(m.t == 'pong') this.pings[from] = Math.min(1000, performance.now() - m.at);
+	else this.on.message(m, from);
 }
 
 racer.Net.prototype.refuse = function(c, why)
 {
 	c.send({t: 'no', why: why});
-	setTimeout(function() { c.close(); }, 500);
+	c.open = false;
 }
 
 racer.Net.prototype.gone = function(id)
@@ -178,60 +217,6 @@ racer.Net.prototype.gone = function(id)
 	if(this.players.length == before || this.closed) return;
 	this.shareLobby();
 	this.on.left(id);
-}
-
-/** Joins a room by its code, trying again for a while if the way there drops. */
-racer.Net.prototype.join = function(code, look)
-{
-	var self = this, tries = 0;
-	this.code = code;
-	this.giveUp = performance.now() + 30000;
-	var lost = 'Could not connect to the room. The host may have left, or a strict network (office, school, VPN) is blocking it.';
-
-	function attempt()
-	{
-		if(self.closed) return;
-		tries++;
-		var peer = self.peer = new Peer(), c = null;
-		peer.on('open', function(id)
-		{
-			if(peer != self.peer) return;
-			self.id = id;
-			c = peer.connect(racer.Net.PREFIX + code, {reliable: true, serialization: 'json'});
-			var wait = setTimeout(function() { if(peer == self.peer && !self.links.host) self.retry(attempt, lost); }, 9000);
-			c.on('open', function()
-			{
-				clearTimeout(wait);
-				if(peer != self.peer) return;
-				self.links.host = c;
-				c.send(Object.assign({t: 'hi', v: racer.Net.PREFIX}, racer.Net.cleanLook(look)));
-			});
-			c.on('data', function(m)
-			{
-				if(peer != self.peer || !m || typeof m != 'object') return;
-				if(m.t == 'lobby')
-				{
-					self.players = (Array.isArray(m.players) ? m.players : []).slice(0, racer.Net.MAX).map(function(p) { return Object.assign({id: String(p.id)}, racer.Net.cleanLook(p)); });
-					self.plan = racer.Net.cleanPlan(m.plan);
-					self.racing = !!m.racing;
-					self.on.change();
-				}
-				else if(m.t == 'ping') { c.send({t: 'pong', at: m.at}); self.delay = Math.max(0, Math.min(500, Number(m.half) || 0)); }
-				else if(m.t == 'no') self.fail(racer.Net.cleanWords(m.why));
-				else self.on.message(m, 'host');
-			});
-			c.on('close', function() { if(peer == self.peer && self.links.host == c) self.fail('The host left, so the room is closed.'); });
-			c.on('error', function() { if(peer == self.peer && self.links.host == c) self.fail('The connection to the room was lost.'); });
-		});
-		peer.on('error', function(e)
-		{
-			if(peer != self.peer || self.links.host) return;
-			// A missing room is worth a second look: its host may be reconnecting
-			if(e.type == 'peer-unavailable' && tries >= 3) return self.fail('That room doesn\u2019t exist any more. Ask your friend for a new link.');
-			self.retry(attempt, lost);
-		});
-	}
-	attempt();
 }
 
 racer.Net.cleanWords = function(text) { return String(text || 'Could not join.').slice(0, 140); }
