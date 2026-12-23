@@ -73,39 +73,64 @@ racer.Net.prototype.close = function()
 {
 	this.closed = true;
 	clearInterval(this.pinger);
-	clearTimeout(this.patience);
+	clearTimeout(this.again);
+	clearTimeout(this.back);
 	if(this.peer) this.peer.destroy();
 }
 
-/** Opens a room. */
+/** Opens a room. The free matchmaking service drops some connections, so it tries again. */
 racer.Net.prototype.create = function(look)
 {
 	var self = this;
 	this.host = true;
 	this.code = racer.Net.newCode();
-	this.peer = new Peer(racer.Net.PREFIX + this.code);
-	this.patience = setTimeout(function() { self.fail('Could not reach the matchmaking service. Check your connection and try again.'); }, 15000);
+	this.giveUp = performance.now() + 30000;
 
-	this.peer.on('open', function(id)
+	function attempt()
 	{
-		clearTimeout(self.patience);
-		self.id = id;
-		self.players = [Object.assign({id: id}, racer.Net.cleanLook(look))];
-		self.on.change();
-	});
-	this.peer.on('connection', function(c) { self.welcome(c); });
-	this.peer.on('disconnected', function()
-	{
-		// Only the introductions are down: races carry on, but nobody new can join until it's back
-		if(!self.closed) setTimeout(function() { if(!self.closed && self.peer.disconnected && !self.peer.destroyed) self.peer.reconnect(); }, 2000);
-	});
-	this.peer.on('error', function(e)
-	{
-		if(e.type == 'peer-unavailable') return;
-		if(self.id) return; // already up; connections report their own trouble
-		self.fail('Could not open a room (' + e.type + '). Try again.');
-	});
+		if(self.closed) return;
+		var peer = self.peer = new Peer(racer.Net.PREFIX + self.code);
+		peer.on('open', function(id)
+		{
+			if(peer != self.peer) return;
+			self.id = id;
+			if(!self.players.length) self.players = [Object.assign({id: id}, racer.Net.cleanLook(look))];
+			self.on.change();
+		});
+		peer.on('connection', function(c) { if(peer == self.peer) self.welcome(c); });
+		peer.on('disconnected', function() { if(peer == self.peer) self.rejoin(); });
+		peer.on('error', function(e)
+		{
+			if(peer != self.peer || e.type == 'peer-unavailable') return;
+			if(self.id) return self.rejoin(); // already up: only the introductions are down
+			if(e.type == 'unavailable-id') self.code = racer.Net.newCode();
+			self.retry(attempt, 'Could not reach the matchmaking service. Check your connection and try again.');
+		});
+	}
+	attempt();
 	this.startPings();
+}
+
+/** Tries something again in a moment, until it's been too long. */
+racer.Net.prototype.retry = function(attempt, why)
+{
+	var self = this;
+	if(this.closed) return;
+	if(performance.now() > this.giveUp) return this.fail(why);
+	if(this.peer && !this.peer.destroyed) this.peer.destroy();
+	clearTimeout(this.again);
+	this.again = setTimeout(attempt, 1200);
+}
+
+/** Host: back to the matchmaking service, so new players can still find the room. Races carry on meanwhile. */
+racer.Net.prototype.rejoin = function()
+{
+	var self = this;
+	clearTimeout(this.back);
+	this.back = setTimeout(function()
+	{
+		if(!self.closed && self.peer.disconnected && !self.peer.destroyed) self.peer.reconnect();
+	}, 2000);
 }
 
 /** Host: a new connection. */
@@ -155,49 +180,58 @@ racer.Net.prototype.gone = function(id)
 	this.on.left(id);
 }
 
-/** Joins a room by its code. */
+/** Joins a room by its code, trying again for a while if the way there drops. */
 racer.Net.prototype.join = function(code, look)
 {
-	var self = this;
+	var self = this, tries = 0;
 	this.code = code;
-	this.peer = new Peer();
-	this.patience = setTimeout(function()
-	{
-		self.fail('Could not connect to the room. The host may have left, or a strict network (office, school, VPN) is blocking it.');
-	}, 20000);
+	this.giveUp = performance.now() + 30000;
+	var lost = 'Could not connect to the room. The host may have left, or a strict network (office, school, VPN) is blocking it.';
 
-	this.peer.on('open', function(id)
+	function attempt()
 	{
-		self.id = id;
-		var c = self.peer.connect(racer.Net.PREFIX + code, {reliable: true, serialization: 'json'});
-		c.on('open', function()
+		if(self.closed) return;
+		tries++;
+		var peer = self.peer = new Peer(), c = null;
+		peer.on('open', function(id)
 		{
-			self.links.host = c;
-			c.send(Object.assign({t: 'hi', v: racer.Net.PREFIX}, racer.Net.cleanLook(look)));
-		});
-		c.on('data', function(m)
-		{
-			if(!m || typeof m != 'object') return;
-			if(m.t == 'lobby')
+			if(peer != self.peer) return;
+			self.id = id;
+			c = peer.connect(racer.Net.PREFIX + code, {reliable: true, serialization: 'json'});
+			var wait = setTimeout(function() { if(peer == self.peer && !self.links.host) self.retry(attempt, lost); }, 9000);
+			c.on('open', function()
 			{
-				clearTimeout(self.patience);
-				self.players = (Array.isArray(m.players) ? m.players : []).slice(0, racer.Net.MAX).map(function(p) { return Object.assign({id: String(p.id)}, racer.Net.cleanLook(p)); });
-				self.plan = racer.Net.cleanPlan(m.plan);
-				self.racing = !!m.racing;
-				self.on.change();
-			}
-			else if(m.t == 'ping') { c.send({t: 'pong', at: m.at}); self.delay = Math.max(0, Math.min(500, Number(m.half) || 0)); }
-			else if(m.t == 'no') self.fail(racer.Net.cleanWords(m.why));
-			else self.on.message(m, 'host');
+				clearTimeout(wait);
+				if(peer != self.peer) return;
+				self.links.host = c;
+				c.send(Object.assign({t: 'hi', v: racer.Net.PREFIX}, racer.Net.cleanLook(look)));
+			});
+			c.on('data', function(m)
+			{
+				if(peer != self.peer || !m || typeof m != 'object') return;
+				if(m.t == 'lobby')
+				{
+					self.players = (Array.isArray(m.players) ? m.players : []).slice(0, racer.Net.MAX).map(function(p) { return Object.assign({id: String(p.id)}, racer.Net.cleanLook(p)); });
+					self.plan = racer.Net.cleanPlan(m.plan);
+					self.racing = !!m.racing;
+					self.on.change();
+				}
+				else if(m.t == 'ping') { c.send({t: 'pong', at: m.at}); self.delay = Math.max(0, Math.min(500, Number(m.half) || 0)); }
+				else if(m.t == 'no') self.fail(racer.Net.cleanWords(m.why));
+				else self.on.message(m, 'host');
+			});
+			c.on('close', function() { if(peer == self.peer && self.links.host == c) self.fail('The host left, so the room is closed.'); });
+			c.on('error', function() { if(peer == self.peer && self.links.host == c) self.fail('The connection to the room was lost.'); });
 		});
-		c.on('close', function() { self.fail('The host left, so the room is closed.'); });
-		c.on('error', function() { self.fail('The connection to the room was lost.'); });
-	});
-	this.peer.on('error', function(e)
-	{
-		if(self.links.host) return;
-		self.fail(e.type == 'peer-unavailable' ? 'That room doesn\u2019t exist any more. Ask your friend for a new link.' : 'Could not connect (' + e.type + '). Try again.');
-	});
+		peer.on('error', function(e)
+		{
+			if(peer != self.peer || self.links.host) return;
+			// A missing room is worth a second look: its host may be reconnecting
+			if(e.type == 'peer-unavailable' && tries >= 3) return self.fail('That room doesn\u2019t exist any more. Ask your friend for a new link.');
+			self.retry(attempt, lost);
+		});
+	}
+	attempt();
 }
 
 racer.Net.cleanWords = function(text) { return String(text || 'Could not join.').slice(0, 140); }
