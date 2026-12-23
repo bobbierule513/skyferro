@@ -681,11 +681,14 @@
 		net.toAll(plan);
 		begin(plan);
 		clearTimeout(startTimer);
-		startTimer = setTimeout(startAll, 25000); // someone's computer may be very slow
+		startTimer = setTimeout(startAll, 90000); // the first download of a map can take a while
 	};
+
+	var started = false;
 
 	function begin(plan)
 	{
+		started = false;
 		var clean = racer.Net.cleanPlan(plan), roster = (Array.isArray(plan.list) ? plan.list : []).slice(0, racer.Net.MAX).map(function(p)
 		{
 			return Object.assign(racer.Net.cleanLook(p), {human: !!p.human, owner: String(p.owner)});
@@ -704,6 +707,7 @@
 		show('step-4');
 		$('waiting').textContent = 'Waiting for the others\u2026';
 		show('waiting');
+		if(started) return startRace(); // the others went ahead
 		if(net.host) { loaded[net.id] = true; checkLoaded(); }
 		else net.toHost({t: 'loaded'});
 	}
@@ -734,7 +738,7 @@
 	{
 		if(net.host && m.t == 'loaded') { loaded[from] = true; checkLoaded(); }
 		else if(!net.host && m.t == 'go') begin(m);
-		else if(!net.host && m.t == 'start') startRace();
+		else if(!net.host && m.t == 'start') { started = true; startRace(); }
 		else if(game && game.race && game.race.link && game.race.state != 'idle') game.race.link.hear(m, from);
 	}
 
