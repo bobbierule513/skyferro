@@ -751,35 +751,14 @@ canvas {
   font-size: 1.4em;
 }
 
-#touch-buttons {
-  right: 12px;
-  bottom: calc(9vw + 4px); /* clear of the speed bar */
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
 
-#touch-buttons button {
-  width: 92px;
-  height: 62px;
-  background: rgba(12,32,46,0.6);
-  color: white;
-  font-size: 1.05em;
-  touch-action: none;
-}
 
-#touch-buttons button[data-key=boost] {
-  background: rgba(217,72,31,0.85);
-}
 
 @media (max-width: 700px) {
   #title {
     background-size: min(94%, 420px) auto;
   }
 
-  #touch-buttons {
-    bottom: 17vw;
-  }
 
   .rp-meters {
     bottom: calc(17vw + 150px);
@@ -1609,18 +1588,8 @@ canvas {
   height: 9%;
 }
 
-#touch-buttons {
-  grid-template-columns: repeat(3, 1fr);
-}
 
-#touch-buttons button {
-  width: 78px;
-  height: 58px;
-}
 
-#touch-buttons button[data-key=power] {
-  background: rgba(140,60,240,0.85);
-}
 
 @media (prefers-reduced-motion: reduce) {
   #chest, .rp-power.rp-ready {
@@ -1725,10 +1694,6 @@ canvas {
     font-size: 2.6em;
   }
 
-  #touch-buttons button {
-    width: 72px;
-    height: 54px;
-  }
 
   #coach {
     font-size: 1.35em;
@@ -1823,11 +1788,6 @@ canvas {
     font-size: 2.2em;
   }
 
-  #touch-buttons button {
-    width: 68px;
-    height: 50px;
-    font-size: 0.95em;
-  }
 
   #coach {
     top: 20%;
@@ -2039,3 +1999,120 @@ canvas {
     margin-top: 0;
   }
 }
+
+/* Phone controls: steering on the left, actions on the right. Sized for thumbs. */
+#touch-buttons {
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  bottom: calc(9vw + 6px); /* clear of the speed bar */
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+  --u: 74px;
+}
+
+#touch-buttons button {
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  border: 2px solid rgba(255,255,255,0.22);
+  border-radius: 14px;
+  background: rgba(12,32,46,0.55);
+  color: white;
+  font-size: 1.15em;
+  letter-spacing: 0.04em;
+  transition: transform 0.06s, background 0.06s;
+}
+
+#touch-buttons button.on {
+  transform: scale(0.94);
+  background: rgba(255,255,255,0.3);
+  border-color: rgba(255,255,255,0.7);
+}
+
+.tb-pad {
+  display: flex;
+  gap: 10px;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.tb-pad button {
+  width: var(--u);
+  height: calc(var(--u) * 1.15);
+  position: relative;
+}
+
+/* Arrows drawn in CSS, so they look the same on every phone */
+.tb-pad button::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border: calc(var(--u) * 0.2) solid transparent;
+  transform: translate(-50%, -50%);
+}
+
+.tb-pad [data-steer=left]::after {
+  border-right: calc(var(--u) * 0.3) solid white;
+  margin-left: calc(var(--u) * -0.08);
+}
+
+.tb-pad [data-steer=right]::after {
+  border-left: calc(var(--u) * 0.3) solid white;
+  margin-left: calc(var(--u) * 0.08);
+}
+
+.tb-acts {
+  display: grid;
+  grid-template-columns: repeat(6, calc(var(--u) * 0.5 - 1px));
+  gap: 8px;
+}
+
+.tb-acts [data-key=fuse], .tb-acts [data-key=item], .tb-acts [data-key=power] {
+  grid-column: span 2;
+  height: max(44px, calc(var(--u) * 0.68));
+  font-size: 1em;
+}
+
+.tb-acts .tb-drift, .tb-acts [data-key=boost] {
+  grid-column: span 3;
+  height: calc(var(--u) * 1.15);
+  font-size: 1.3em;
+}
+
+#touch-buttons [data-key=boost] { background: rgba(217,72,31,0.75); }
+#touch-buttons [data-key=power] { background: rgba(140,60,240,0.8); }
+#touch-buttons [data-key=drift] { background: rgba(30,140,255,0.55); }
+
+/* Tilt: the phone steers, so the left thumb gets a big drift button instead */
+.tb-drift-left { display: none; }
+#touch-buttons.tilt .tb-pad, #touch-buttons.tilt .tb-drift { display: none; }
+#touch-buttons.tilt .tb-drift-left {
+  display: block;
+  width: calc(var(--u) * 1.4);
+  height: calc(var(--u) * 1.15);
+  font-size: 1.3em;
+}
+#touch-buttons.tilt .tb-acts [data-key=boost] { grid-column: span 6; }
+
+@media (max-width: 700px) {
+  #touch-buttons {
+    bottom: 17vw;
+    --u: min(70px, 16vw);
+  }
+
+  #touch-buttons .tb-acts { gap: 6px; }
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  #touch-buttons {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    --u: min(76px, 19vh);
+  }
+}
+
+/* No page scrolling or double-tap zoom while racing */
+#step-4 { touch-action: none; }

@@ -38,8 +38,8 @@ Deploy to Vercel: push this folder to a GitHub repo and import it in Vercel with
 | | Keyboard | Gamepad | Touch |
 |---|---|---|---|
 | Fly | Up | A / Cross | Automatic |
-| Steer | Left, Right | Left stick | Drag on the left side |
-| Air brakes, drift | A, D | L2, R2 | Drift buttons |
+| Steer | Left, Right | Left stick | ◀ ▶ buttons, or tilt the phone (Controls: Tilt) |
+| Air brakes, drift | A, D | L2, R2 | Drift (drifts the way you steer) |
 | Boost (uses shield) | Space | B / Circle | Boost |
 | Ship power | E | Y / Triangle | Power |
 | Use pickup | W | X / Square | Item |

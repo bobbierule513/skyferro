@@ -39,8 +39,9 @@
 
 	var KEYS = [
 		[['Up', 'Fly'], ['Left / Right', 'Steer'], ['A / D', 'Air brakes: drift'], ['Space', 'Boost, burns your shield'], ['E', 'Your ship\u2019s power'], ['W', 'Use pickup'], ['Q', 'Fuse two pickups'], ['1 to 6', 'Emojis'], ['Esc', 'Restart']],
-		[['Left side', 'Drag to steer'], ['Drift buttons', 'Hold in corners'], ['Boost', 'Burns your shield'], ['Power', 'Your ship\u2019s power'], ['Item', 'Use pickup'], ['Fuse', 'Combine two pickups']],
-		[['A / Cross', 'Fly'], ['Left stick', 'Steer'], ['L2 / R2', 'Air brakes: drift'], ['B / Circle', 'Boost, burns your shield'], ['Y / Triangle', 'Your ship\u2019s power'], ['X / Square', 'Use pickup'], ['LB / L1', 'Fuse two pickups'], ['Select', 'Restart']]
+		[['\u25C0 \u25B6', 'Hold to steer'], ['Drift', 'Hold in corners, drifts the way you steer'], ['Boost', 'Burns your shield'], ['Power', 'Your ship\u2019s power'], ['Item', 'Use pickup'], ['Fuse', 'Combine two pickups']],
+		[['A / Cross', 'Fly'], ['Left stick', 'Steer'], ['L2 / R2', 'Air brakes: drift'], ['B / Circle', 'Boost, burns your shield'], ['Y / Triangle', 'Your ship\u2019s power'], ['X / Square', 'Use pickup'], ['LB / L1', 'Fuse two pickups'], ['Select', 'Restart']],
+		[['Tilt', 'Turn the phone like a wheel'], ['Drift', 'Hold in corners, drifts the way you steer'], ['Boost', 'Burns your shield'], ['Power', 'Your ship\u2019s power'], ['Item', 'Use pickup'], ['Fuse', 'Combine two pickups']]
 	];
 
 	var TIPS = [
@@ -59,7 +60,7 @@
 		track: {values: racer.Maps, value: racer.Maps.indexOf('Nightfall'), keep: true},
 		skin: {values: racer.Skins.ships, value: 0, keep: true},
 		trail: {values: racer.Skins.trails, value: 0, keep: true},
-		controlType: {label: 'Controls: ', values: ['Keyboard', 'Touch', 'Gamepad'], value: racer.Utils.isTouchDevice() ? 1 : 0},
+		controlType: {label: 'Controls: ', values: ['Keyboard', 'Touch', 'Gamepad', 'Tilt'], value: racer.Utils.isTouchDevice() ? 1 : 0, keep: true},
 		quality: {label: 'Quality: ', values: ['Low', 'Mid', 'High', 'Very high'], value: racer.Utils.isTouchDevice() ? 1 : 3, keep: true},
 		hud: {label: 'Race info: ', values: ['Off', 'On'], value: 1},
 		godmode: {values: ['Off', 'On'], value: 0}
@@ -125,6 +126,10 @@
 	{
 		$('s-' + name).onclick = function() { set(name, (settings[name].value + 1) % settings[name].values.length); };
 	});
+
+	// Tilt needs the motion sensor, which iPhones only hand over after a tap
+	function askTilt() { if(settings.controlType.value == 3) racer.controllers.TouchController.askPermission(); }
+	document.addEventListener('click', askTilt, true);
 
 	function render()
 	{
@@ -330,7 +335,7 @@
 		show('step-3');
 		$('loading-tip').textContent = sprint ? '' : TIPS[Math.floor(Math.random() * TIPS.length)];
 
-		var info = settings.hud.value === 1, touch = settings.controlType.value == 1;
+		var info = settings.hud.value === 1, touch = settings.controlType.value == 1 || settings.controlType.value == 3;
 		if(!info) { hide('race-panel'); hide('tags'); }
 		if(touch) show('touch-buttons');
 
@@ -368,7 +373,7 @@
 				race.ease = roster ? 0 : save.ease;
 				emotes = race.emotes = new racer.Emotes($('tags'), race, camera);
 				game.tally = racer.Missions.tally(race);
-				if(sprint) coach = new racer.Coach($('coach'), race, touch);
+				if(sprint) coach = new racer.Coach($('coach'), race, touch ? (settings.controlType.value == 3 ? 'tilt' : 'touch') : false);
 
 				game.onFrame = function(dt)
 				{
@@ -764,7 +769,7 @@
 		else hide('emoji-tray');
 	};
 
-	Array.prototype.forEach.call($('touch-buttons').children, function(b)
+	Array.prototype.forEach.call(document.querySelectorAll('#touch-buttons [data-key]'), function(b)
 	{
 		function press(down)
 		{
@@ -772,6 +777,7 @@
 			{
 				event.preventDefault();
 				event.stopPropagation();
+				b.classList.toggle('on', down);
 				if(game && game.race) game.race.player.ship.press(b.getAttribute('data-key'), down);
 			};
 		}

@@ -108,8 +108,10 @@ racer.ShipControls = function(ctx, opts)
 		boost: false,
 		item: false,
 		power: false,
-		fuse: false
+		fuse: false,
+		drift: false
 	};
+	this.lastSide = 0;
 
 	this.touchController = null;
 	this.gamepadController = null;
@@ -141,10 +143,10 @@ racer.ShipControls.prototype.listen = function(ctx)
 {
 	var self = this, dom = ctx.document;
 
-	if(ctx.controlType == 1 && racer.controllers.TouchController.isCompatible())
+	if((ctx.controlType == 1 || ctx.controlType == 3) && document.getElementById('touch-buttons'))
 	{
-		// The left half is a steering stick. Thrust is automatic; the rest are on-screen buttons.
-		this.touchController = new racer.controllers.TouchController(dom, window.innerWidth / 2, function(){}, ctx.signal);
+		// Arrow buttons or tilt to steer. Thrust is automatic; the rest are on-screen buttons.
+		this.touchController = new racer.controllers.TouchController(document.getElementById('touch-buttons'), ctx.controlType == 3, ctx.signal);
 	}
 	else if(ctx.controlType == 2 && racer.controllers.GamepadController.isCompatible())
 	{
@@ -268,8 +270,12 @@ racer.ShipControls.prototype.readSteering = function()
 	if(this.rival) s = this.steer;
 	else if(this.touchController != null)
 	{
-		s = -this.touchController.stickVector.x / 60;
+		s = this.touchController.steer();
 		this.key.forward = true;
+		// One drift button: it drifts the way you are steering, or last steered
+		if(Math.abs(s) > 0.15) this.lastSide = s > 0 ? 1 : -1;
+		this.key.ltrigger = !!this.key.drift && this.lastSide > 0;
+		this.key.rtrigger = !!this.key.drift && this.lastSide < 0;
 	}
 	else if(this.gamepadController != null && this.gamepadController.updateAvailable())
 		s = Math.abs(this.gamepadController.lstickx) > 0.1 ? -this.gamepadController.lstickx : 0;

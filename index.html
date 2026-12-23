@@ -140,12 +140,18 @@
         <div id="emoji-tray" style="display: none"></div>
       </div>
       <div id="touch-buttons" style="display: none">
-        <button data-key="ltrigger" type="button">Drift left</button>
-        <button data-key="rtrigger" type="button">Drift right</button>
-        <button data-key="fuse" type="button">Fuse</button>
-        <button data-key="item" type="button">Item</button>
-        <button data-key="power" type="button">Power</button>
-        <button data-key="boost" type="button">Boost</button>
+        <div class="tb-pad">
+          <button data-steer="left" type="button" aria-label="Steer left"></button>
+          <button data-steer="right" type="button" aria-label="Steer right"></button>
+        </div>
+        <button class="tb-drift-left" data-key="drift" type="button">Drift</button>
+        <div class="tb-acts">
+          <button data-key="fuse" type="button">Fuse</button>
+          <button data-key="item" type="button">Item</button>
+          <button data-key="power" type="button">Power</button>
+          <button class="tb-drift" data-key="drift" type="button">Drift</button>
+          <button data-key="boost" type="button">Boost</button>
+        </div>
       </div>
       <div id="main"></div>
     </div>
