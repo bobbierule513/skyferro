@@ -82,11 +82,11 @@ racer.Vents.prototype.update = function(dt)
 		for(var j = 0; j < race.racers.length; j++)
 		{
 			var r = race.racers[j], p = r.ship.dummy.position;
-			if(v.hit[j] || !r.ship.active || r.grace > 0) continue;
+			if(v.hit[j] || !race.mine(r) || r.immune || !r.ship.active || r.grace > 0 || r.phase > 0) continue;
 			if((p.x - v.x) * (p.x - v.x) + (p.z - v.z) * (p.z - v.z) > this.RADIUS * this.RADIUS) continue;
 
 			v.hit[j] = true; // once an eruption
-			if(r.bubble > 0) continue;
+			if(race.items.stopped(r, null, 'vent')) continue;
 			r.ship.speed *= 0.55;
 			r.ship.burst = 0;
 			r.ship.damage(0.14);

@@ -151,7 +151,11 @@ racer.Track = {
 			var o = this.objects, ship = o.race.player.ship;
 
 			o.race.update(delta);
+			if(ctx.onFrame) ctx.onFrame(Math.min(delta, 50) / 16.6);
 			self.animate(Math.min(delta, 50) / 16.6, o.race);
+			// Knocked out of a race with friends: watch the leader
+			if(o.race.link && o.race.player.out && o.race.standings[0]) o.components.cameraChase.targetObject = o.race.standings[0].mesh;
+			o.components.cameraChase.focus = o.race.focus;
 			o.components.cameraChase.update(Math.min(delta, 50) / 16.6, ship.getSpeedRatio(), Math.min(1, ship.burst / 3));
 			o.composers.game.render(delta / 16.6);
 
@@ -189,11 +193,17 @@ racer.Track = {
 		});
 	},
 
-	/** Builds a ship with its engine, trail, shield bubble and physics. */
-	buildShip: function(ctx, quality, scene, skin, trailColor, rival)
+	/** Builds a ship with its engine, trail, shield bubble and physics. look: {kind, skin, trail, levels}. */
+	buildShip: function(ctx, quality, scene, look, rival)
 	{
-		var texture = racer.Skins.texture(skin, this.lib.get("textures", "ship.scout.diffuse"));
-		var mesh = ctx.createMesh(scene, this.lib.get("geometries", "ship.scout"), 0, 0, 0, this.shipMaterial(quality, texture));
+		var trailColor = look.trail;
+		var built = racer.HullBuilder.build(look.kind, racer.Skins.ships[look.skin].color, racer.Ships.tier(look.levels), quality,
+			function(geometry, material, parent) { return ctx.createMesh(parent || scene, geometry, 0, 0, 0, material); },
+			look.kind != 'ferro' ? null : {
+				geometry: this.lib.get("geometries", "ship.scout"),
+				material: this.shipMaterial(quality, racer.Skins.texture(look.skin, this.lib.get("textures", "ship.scout.diffuse")))
+			});
+		var mesh = built.mesh;
 
 		var flame = new THREE.MeshBasicMaterial({
 			map: this.lib.get("textures", "booster.diffuse"),
@@ -237,9 +247,18 @@ racer.Track = {
 		bubble.position.y = -90000;
 		scene.add(bubble);
 
+		var aura = racer.glowMesh(mesh.geometry, 0x9fd0ff, 0.5);
+		aura.scale.set(1.12, 1.12, 1.12);
+		aura.visible = false;
+		scene.add(aura);
+
 		return {
+			kind: look.kind,
+			levels: look.levels,
 			ship: ship,
 			mesh: mesh,
+			parts: built.parts,
+			aura: aura,
 			bubble: bubble,
 			trail: new racer.Trail(scene, trailColor),
 			effects: new racer.ShipEffects({
@@ -281,6 +300,8 @@ racer.Track = {
 
 		var race = ctx.race = new racer.Race(ctx, {
 			mode: ctx.mode,
+			sprint: ctx.sprint,
+			boss: ctx.mode == 'boss',
 			track: this,
 			scene: scene,
 			path: path,
@@ -294,16 +315,40 @@ racer.Track = {
 
 		function css(skin) { return '#' + ('000000' + (skin.marker || skin.color).toString(16)).slice(-6); }
 
-		var skins = racer.Skins.ships, trails = racer.Skins.trails;
-		race.add('You', css(skins[ctx.skin]), this.buildShip(ctx, quality, scene, ctx.skin, trails[ctx.trail].color, false));
-
-		if(ctx.mode != 'trial')
+		if(ctx.roster)
 		{
-			var paint = skins.map(function(s, i) { return i; }).filter(function(i) { return i != ctx.skin; });
-			for(var i = 0; i < racer.Race.NAMES.length; i++)
+			// The same list, in the same order, on every screen. Standard ships, own powers.
+			var link = new racer.Link(ctx.net, race), bots = 0;
+			link.round = ctx.roster.round;
+			for(var n = 0; n < ctx.roster.length; n++)
 			{
-				var k = paint[i % paint.length];
-				race.add(racer.Race.NAMES[i], css(skins[k]), this.buildShip(ctx, quality, scene, k, skins[k].marker || skins[k].color, true), racer.Race.SKILLS[i]);
+				var one = ctx.roster[n], self = one.owner == ctx.net.id && one.human, paintjob = racer.Skins.ships[one.skin];
+				var built = this.buildShip(ctx, quality, scene, {
+					kind: one.ship, skin: one.skin, levels: racer.Ships.even(),
+					trail: one.human ? racer.Skins.trails[one.trail].color : paintjob.marker || paintjob.color
+				}, !self);
+				built.owner = one.owner;
+				built.remote = !self;
+				race.add(self ? 'You' : one.name, css(paintjob), built, one.human ? undefined : racer.Race.SKILLS[bots++] - 0.06);
+			}
+		}
+		else
+		{
+			var skins = racer.Skins.ships, mine = ctx.levels || racer.Ships.even();
+			race.add('You', css(skins[ctx.skin]), this.buildShip(ctx, quality, scene, {kind: ctx.ship, skin: ctx.skin, trail: racer.Skins.trails[ctx.trail].color, levels: mine}, false));
+
+			if(ctx.mode != 'trial')
+			{
+				// Every rival flies its own kind of ship, upgraded about as far as the player's
+				var paint = skins.map(function(s, i) { return i; }).filter(function(i) { return i != ctx.skin; });
+				var kinds = ['surge', 'titan', 'phantom', 'magnet', 'ferro'], average = racer.Ships.total(mine) / 5;
+				for(var i = 0; i < racer.Race.NAMES.length; i++)
+				{
+					var k = paint[i % paint.length], levels = racer.Ships.even();
+					for(var stat in levels) levels[stat] = Math.max(0, Math.min(racer.Ships.MAX, Math.round(average + (i == 0 ? 0.6 : i > 2 ? -0.6 : 0))));
+					race.add(racer.Race.NAMES[i], css(skins[k]), this.buildShip(ctx, quality, scene, {kind: kinds[i], skin: k, trail: skins[k].marker || skins[k].color, levels: levels}, true),
+						ctx.sprint ? 0.76 + (4 - i) * 0.03 : racer.Race.SKILLS[i]);
+				}
 			}
 		}
 

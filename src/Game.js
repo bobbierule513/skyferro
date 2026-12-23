@@ -41,6 +41,10 @@ racer.Game = function(opts)
 
 	this.mode = opts.mode || 'rivals';
 	this.skin = opts.skin || 0;
+	this.ship = opts.ship || 'ferro';
+	this.levels = opts.levels || null;
+	this.sprint = !!opts.sprint;
+	this.onFrame = null;
 	this.trail = opts.trail || 0;
 	this.panel = opts.panel || null;
 	this.onResult = opts.onResult || function(){};
@@ -55,21 +59,26 @@ racer.Game = function(opts)
 		game: null
 	};
 
+	this.net = opts.net || null;       // racing with other people
+	this.roster = opts.roster || null;
+	this.abort = new AbortController(); // takes every listener down with the game
+	this.signal = this.abort.signal;
+
 	this.initRenderer();
 
 	function onKeyPress(event)
 	{
-		if(event.key === 'Escape' && self.race && self.active) self.reset();
+		if(event.key === 'Escape' && self.race && self.active && !self.net) self.reset();
 	}
 
-	this.document.addEventListener('keydown', onKeyPress, false);
+	this.document.addEventListener('keydown', onKeyPress, {signal: this.signal});
 
 	var wait = null;
 	window.addEventListener('resize', function()
 	{
 		clearTimeout(wait);
 		wait = setTimeout(function() { self.resize(); }, 150);
-	}, false);
+	}, {signal: this.signal});
 }
 
 /** Starts the race and the frame loop. Call again after a race to play another. */
@@ -90,6 +99,20 @@ racer.Game.prototype.start = function()
 		self.manager.renderCurrent();
 	}
 	frame();
+}
+
+/** Clears everything away, so another game can be built on the same page. */
+racer.Game.prototype.dispose = function()
+{
+	this.active = false;
+	this.abort.abort();
+	racer.Audio.silence();
+	if(this.race) this.race.living.openBridge(false); // generated maps are kept and used again
+	if(this.hud) this.hud.canvas.remove();
+	this.renderer.domElement.remove();
+	var lose = this.renderer.context.getExtension('WEBGL_lose_context');
+	if(lose) lose.loseContext();
+	this.race = null;
 }
 
 racer.Game.prototype.listenToTouch = function(on)
@@ -153,6 +176,7 @@ racer.Game.prototype.initRenderer = function()
 	renderer.setSize( this.width, this.height );
 	renderer.domElement.style.position = "relative";
 
+	THREE.EffectComposer.fresh(); // its shared parts belong to one renderer
 	this.containers.main.appendChild( renderer.domElement );
 	this.renderer = renderer;
 	this.manager = new racer.RenderManager(renderer);
@@ -220,7 +244,7 @@ racer.Game.prototype.initGameComposer = function()
 /** Follows the window, so the picture isn't stretched after a resize or a turned phone. */
 racer.Game.prototype.resize = function()
 {
-	if(!this.race) return;
+	if(!this.race || !this.composers.game) return;
 
 	var scale = this.quality === 0 ? 0.5 : 1;
 	this.width = Math.round(window.innerWidth * scale);

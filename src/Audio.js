@@ -173,6 +173,21 @@ racer.Audio.sfx = function(id){
 		case 'fall': tone('sine', 700, 80, 0.9, 0.25); break;
 		case 'alarm': for(var i = 0; i < 4; i++) tone('square', i % 2 ? 520 : 700, i % 2 ? 520 : 700, 0.18, 0.12, i * 0.2); break;
 		case 'win': tone('triangle', 523, 523, 0.18, 0.28); tone('triangle', 659, 659, 0.18, 0.28, 0.16); tone('triangle', 784, 784, 0.5, 0.28, 0.32); break;
+		case 'power': tone('sawtooth', 90, 700, 0.5, 0.2); noise(2400, 0.5, 0.3); break;
+		case 'ready': tone('triangle', 700, 700, 0.09, 0.16); tone('triangle', 1050, 1050, 0.16, 0.16, 0.09); break;
+		case 'no': tone('square', 170, 120, 0.14, 0.1); break;
+		case 'zap': tone('sawtooth', 2200, 180, 0.28, 0.16); noise(5000, 0.2, 0.25); break;
+		case 'fuse': for(var f = 0; f < 4; f++) tone('triangle', 420 * Math.pow(1.26, f), 440 * Math.pow(1.26, f), 0.12, 0.2, f * 0.05); break;
+		case 'cash': tone('square', 988, 988, 0.08, 0.12); tone('square', 1319, 1319, 0.3, 0.12, 0.08); break;
+		case 'emote': tone('sine', 520, 880, 0.12, 0.2); break;
+		case 'laser': tone('sawtooth', 320, 90, 0.6, 0.12); break;
+		case 'bosshit': noise(900, 0.18, 0.4); tone('square', 210, 120, 0.12, 0.12); break;
+		case 'buy': tone('triangle', 523, 523, 0.1, 0.25); tone('triangle', 784, 784, 0.1, 0.25, 0.09); tone('triangle', 1047, 1047, 0.3, 0.25, 0.18); break;
 		case 'lose': tone('triangle', 392, 370, 0.25, 0.25); tone('triangle', 311, 250, 0.6, 0.25, 0.25); break;
 	}
+};
+
+/** Rises with the multiplier. */
+racer.Audio.combo = function(times){
+	racer.Audio.tone('triangle', 330 * Math.pow(1.122, times), 340 * Math.pow(1.122, times), 0.13, 0.18);
 };

@@ -66,22 +66,28 @@ THREE.EffectComposer.prototype = {
 
 };
 
-// shared ortho camera
+THREE.EffectComposer.fresh = function () {
 
-THREE.EffectComposer.initWidth = window.innerWidth || 1;
-THREE.EffectComposer.initHeight = window.innerHeight || 1;
+	// shared ortho camera
 
-THREE.EffectComposer.camera = new THREE.OrthographicCamera( THREE.EffectComposer.initWidth / - 2, THREE.EffectComposer.initWidth / 2, THREE.EffectComposer.initHeight / 2, THREE.EffectComposer.initHeight / - 2, -10000, 10000 );
+	THREE.EffectComposer.initWidth = window.innerWidth || 1;
+	THREE.EffectComposer.initHeight = window.innerHeight || 1;
 
-// shared fullscreen quad scene
+	THREE.EffectComposer.camera = new THREE.OrthographicCamera( THREE.EffectComposer.initWidth / - 2, THREE.EffectComposer.initWidth / 2, THREE.EffectComposer.initHeight / 2, THREE.EffectComposer.initHeight / - 2, -10000, 10000 );
 
-THREE.EffectComposer.geometry = new THREE.PlaneGeometry( 1, 1 );
-THREE.EffectComposer.geometry.applyMatrix( new THREE.Matrix4().makeRotationX( Math.PI / 2 ) );
+	// shared fullscreen quad scene
 
-THREE.EffectComposer.quad = new THREE.Mesh( THREE.EffectComposer.geometry, null );
-THREE.EffectComposer.quad.position.z = -100;
-THREE.EffectComposer.quad.scale.set( THREE.EffectComposer.initWidth, THREE.EffectComposer.initHeight, 1 );
+	THREE.EffectComposer.geometry = new THREE.PlaneGeometry( 1, 1 );
+	THREE.EffectComposer.geometry.applyMatrix( new THREE.Matrix4().makeRotationX( Math.PI / 2 ) );
 
-THREE.EffectComposer.scene = new THREE.Scene();
-THREE.EffectComposer.scene.add( THREE.EffectComposer.quad );
-THREE.EffectComposer.scene.add( THREE.EffectComposer.camera );
+	THREE.EffectComposer.quad = new THREE.Mesh( THREE.EffectComposer.geometry, null );
+	THREE.EffectComposer.quad.position.z = -100;
+	THREE.EffectComposer.quad.scale.set( THREE.EffectComposer.initWidth, THREE.EffectComposer.initHeight, 1 );
+
+	THREE.EffectComposer.scene = new THREE.Scene();
+	THREE.EffectComposer.scene.add( THREE.EffectComposer.quad );
+	THREE.EffectComposer.scene.add( THREE.EffectComposer.camera );
+
+};
+
+THREE.EffectComposer.fresh();

@@ -16,18 +16,27 @@
       <div id="global"></div>
       <div id="title"></div>
 
+      <div id="wallet" class="volts" aria-label="Your Volts"></div>
+
+      <aside id="today">
+        <button id="chest" type="button"></button>
+        <h2>Today's missions</h2>
+        <ul id="missions"></ul>
+      </aside>
+
       <main id="menu">
         <div id="modes" role="radiogroup" aria-label="Race mode"></div>
         <p id="mode-text"></p>
-        <button id="start" type="button">Start</button>
-
+        <div class="button-row">
+          <button id="start" type="button">Race</button>
+          <button id="to-friends" type="button">Play with friends</button>
+          <button id="to-hangar" type="button"></button>
+        </div>
         <div id="garage">
           <div class="garage-row"><span>Map</span><div id="maps" role="radiogroup" aria-label="Map"></div></div>
-          <div class="garage-row"><span id="skin-label">Ship</span><div id="skins" role="radiogroup" aria-label="Ship paint"></div></div>
-          <div class="garage-row"><span id="trail-label">Trail</span><div id="trails" role="radiogroup" aria-label="Trail colour"></div></div>
         </div>
-
         <div id="settings">
+          <button id="s-help" type="button">How to play</button>
           <button id="s-controlType" type="button"></button>
           <button id="s-quality" type="button"></button>
           <button id="s-hud" type="button"></button>
@@ -41,29 +50,102 @@
       </a>
     </div>
 
+    <div id="hangar" class="screen" style="display: none">
+      <header class="hangar-top">
+        <button id="hangar-back" class="side-button" type="button">Back</button>
+        <h2>Hangar</h2>
+        <div id="hangar-volts" class="volts"></div>
+      </header>
+      <div class="hangar-main">
+        <section class="hangar-info">
+          <h3 id="ship-name"></h3>
+          <p id="ship-text"></p>
+          <div id="ship-power"></div>
+          <div id="ship-stats"></div>
+        </section>
+        <div class="hangar-view"><div id="ship-view"></div><button id="ship-buy" class="main-button" type="button"></button></div>
+        <section id="upgrades" class="hangar-info"></section>
+      </div>
+      <div id="ship-cards" role="radiogroup" aria-label="Ships"></div>
+      <div class="hangar-paint">
+        <div class="garage-row"><span id="skin-label">Paint</span><div id="skins" role="radiogroup" aria-label="Paint"></div></div>
+        <div class="garage-row"><span id="trail-label">Trail</span><div id="trails" role="radiogroup" aria-label="Trail colour"></div></div>
+      </div>
+    </div>
+
+    <div id="lobby" class="screen" style="display: none">
+      <header class="hangar-top">
+        <button id="lobby-back" class="side-button" type="button">Leave</button>
+        <h2>Race friends</h2>
+        <span></span>
+      </header>
+
+      <form id="lobby-join">
+        <p id="join-text"></p>
+        <label for="pilot">Your name</label>
+        <input id="pilot" maxlength="12" autocomplete="off" spellcheck="false">
+        <button id="join-go" class="main-button" type="submit"></button>
+      </form>
+
+      <p id="lobby-status" role="status"></p>
+
+      <div id="lobby-room" style="display: none">
+        <div id="invite">
+          <span>Send this link to your friends</span>
+          <input id="invite-link" readonly aria-label="Room link">
+          <button id="invite-copy" class="main-button" type="button">Copy link</button>
+        </div>
+        <div class="lobby-cols">
+          <section>
+            <h3 id="lobby-count"></h3>
+            <ol id="lobby-players"></ol>
+          </section>
+          <section>
+            <h3>Your ship</h3>
+            <div id="lobby-ships" class="lobby-choice" role="radiogroup" aria-label="Your ship"></div>
+            <div id="lobby-skins" class="garage-row"><div role="radiogroup" aria-label="Paint"></div></div>
+            <h3>Race</h3>
+            <div id="lobby-modes" class="lobby-choice" role="radiogroup" aria-label="Race mode"></div>
+            <div id="lobby-maps" class="lobby-choice" role="radiogroup" aria-label="Map"></div>
+            <div id="lobby-bots" class="lobby-choice"><button type="button"></button></div>
+          </section>
+        </div>
+        <button id="lobby-start" class="main-button" type="button">Start race</button>
+        <p id="lobby-hint"></p>
+      </div>
+    </div>
+
     <div id="step-2" class="screen" style="display: none">
-      <h2 id="brief-mode"></h2>
-      <p id="brief-text"></p>
+      <h2>How to play</h2>
       <div id="brief-keys"></div>
       <ul id="brief-tips"></ul>
-      <button id="go" class="main-button" type="button">Race</button>
+      <div id="brief-fuse"></div>
+      <button id="help-back" class="main-button" type="button">Got it</button>
     </div>
 
     <div id="step-3" style="display: none">
       <div id="progressbar"></div>
+      <p id="loading-tip"></p>
     </div>
 
     <div id="step-4" style="display: none">
       <div id="overlay"></div>
+      <div id="tags"></div>
       <div id="race-panel"></div>
+      <div id="coach" style="display: none"></div>
+      <div id="waiting" style="display: none"></div>
       <div id="race-buttons">
         <button id="b-menu" type="button">Menu</button>
         <button id="b-restart" type="button">Restart</button>
+        <button id="b-emoji" type="button" aria-label="Emojis">&#128578;</button>
+        <div id="emoji-tray" style="display: none"></div>
       </div>
       <div id="touch-buttons" style="display: none">
         <button data-key="ltrigger" type="button">Drift left</button>
         <button data-key="rtrigger" type="button">Drift right</button>
+        <button data-key="fuse" type="button">Fuse</button>
         <button data-key="item" type="button">Item</button>
+        <button data-key="power" type="button">Power</button>
         <button data-key="boost" type="button">Boost</button>
       </div>
       <div id="main"></div>
@@ -73,9 +155,13 @@
       <h2 id="result-title"></h2>
       <div id="time"></div>
       <p id="result-text"></p>
-      <ol id="result-rows"></ol>
+      <div class="result-main">
+        <ol id="result-rows"></ol>
+        <section id="result-purse"></section>
+      </div>
       <div class="button-row">
         <button id="again" class="main-button" type="button">Race again</button>
+        <button id="result-hangar" class="side-button" type="button">Hangar</button>
         <button id="share" class="side-button" type="button">Copy ghost link</button>
         <button id="to-menu" class="side-button" type="button">Menu</button>
       </div>
@@ -125,6 +211,7 @@
       </div>
     </div>
 
+    <script src="libs/peerjs-1.5.5.min.js" defer></script>
     <script src="libs/three.min.js"></script>
     <script src="libs/ShaderExtras.js"></script>
     <script src="libs/postprocessing/EffectComposer.js"></script>
@@ -146,20 +233,33 @@
 
     <script src="src/HUD.js"></script>
     <script src="src/TrackPath.js"></script>
+    <script src="src/Skins.js"></script>
+    <script src="src/Ships.js"></script>
+    <script src="src/Save.js"></script>
     <script src="src/ShipControls.js"></script>
     <script src="src/Abilities.js"></script>
     <script src="src/ShipEffects.js"></script>
-    <script src="src/Skins.js"></script>
     <script src="src/Trail.js"></script>
     <script src="src/CameraChase.js"></script>
     <script src="src/LivingTrack.js"></script>
     <script src="src/Items.js"></script>
+    <script src="src/Powers.js"></script>
+    <script src="src/Switches.js"></script>
     <script src="src/Vents.js"></script>
+    <script src="src/Boss.js"></script>
+    <script src="src/Style.js"></script>
+    <script src="src/Bounty.js"></script>
+    <script src="src/Emotes.js"></script>
+    <script src="src/Missions.js"></script>
+    <script src="src/Coach.js"></script>
     <script src="src/Rival.js"></script>
     <script src="src/Ghost.js"></script>
     <script src="src/Daily.js"></script>
+    <script src="src/Net.js"></script>
+    <script src="src/Link.js"></script>
     <script src="src/Race.js"></script>
     <script src="src/RacePanel.js"></script>
+    <script src="src/Hangar.js"></script>
     <script src="src/TrackBuilder.js"></script>
     <script src="src/tracks/Track.js"></script>
     <script src="src/tracks/CityscapePath.js"></script>

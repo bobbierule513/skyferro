@@ -1,7 +1,7 @@
 # Skyferro
 
 ## What it is
-Futuristic 3D racing game for the browser. Three maps: Cityscape, Nightfall and Caldera. Single-player for now, against computer rivals; multiplayer is the end goal. Our game, built on an MIT-licensed open-source base (see `THIRD-PARTY-NOTICES.txt`).
+Futuristic 3D racing game for the browser. Three maps: Cityscape, Nightfall and Caldera. Single-player against computer rivals, and live rooms of 2 to 6 people through a shared link. Our game, built on an MIT-licensed open-source base (see `THIRD-PARTY-NOTICES.txt`).
 
 ## Run it
 Needs a local server; there is no build step.
@@ -10,7 +10,7 @@ Needs a local server; there is no build step.
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Run from this folder and open http://127.0.0.1:8000. Controls are in `README.md`. Menu settings can be preset in the URL: `?mode=rivals|collapse|trial|daily&track=Cityscape|Nightfall|Caldera&quality=0..3&controlType=0..2&hud=0|1&godmode=0|1`.
+Run from this folder and open http://127.0.0.1:8000. Controls are in `README.md`. Menu settings can be preset in the URL: `?menu=1&mode=rivals|collapse|boss|trial|daily&track=Cityscape|Nightfall|Caldera&quality=0..3&controlType=0..2&hud=0|1&godmode=0|1`.
 
 ## Structure
 - `index.html` loads every script in order with `<script>` tags. All code hangs off one global, `racer`.
@@ -21,11 +21,14 @@ Run from this folder and open http://127.0.0.1:8000. Controls are in `README.md`
 - `src/Vents.js`: erupting hazards, only where a map lists `features.vents`. Timed by the race clock so ghosts stay fair.
 - `src/LivingTrack.js`: charge strips, falling sections, shortcut bridge (it edits the collision and height maps while open, and restores them).
 - `src/Ghost.js` (best lap, share links), `Daily.js` (twists, local board), `Skins.js`, `Trail.js`.
+- `src/Save.js`: one `skyferro.save` record in localStorage (Volts, ships, upgrades, missions, streaks, adaptive difficulty `ease`). `Ships.js`: the five ships, upgrade effects and `HullBuilder`, which makes four hulls and all upgrade parts in code. `Powers.js`: each ship's power. `Hangar.js`: the shop's 3D preview, with its own renderer.
+- `src/Style.js` (combo), `Bounty.js` (crown, payback, `Purse`), `Missions.js`, `Emotes.js` (name tags and emojis), `Boss.js`, `Switches.js` (sabotage), `Coach.js` (first race). They listen to `Race.emit(type, r, by, extra)` through `race.listeners`.
 - `src/HUD.js` draws speed, shield and big messages; `RacePanel.js` is the DOM overlay (place, pickup, meters, map). Sound effects are synthesised in `Audio.js`.
 - `CameraChase.js`, `ShipEffects.js`.
 - `src/tracks/`: `Track.js` is what all maps share (cameras, lights, ships, race). `Cityscape.js` loads model files; `Nightfall.js` and `Caldera.js` are made in code, using `Generated.js` (textures, sky, signs, edges) and `src/TrackBuilder.js` (road and physics maps from a list of points). `Maps.js` lists the maps in the menu.
 - To add a map: copy `Nightfall.js`, change `points`, `pads`, `features` and the look, add it to `Maps.js` and `index.html`. Bends wider than 180 units, strands 250+ apart.
 - `src/Loader.js`, `RenderManager.js`, `Shaders.js`, `Particles.js`, `ImageData.js`, `Utils.js`: engine helpers.
+- `src/Net.js`: rooms over PeerJS (`libs/peerjs-1.5.5.min.js`): host is the room maker, star layout, lobby list, pings, cleaning of all incoming data. `src/Link.js`: one race in a room: 20 Hz reports, remote ships as puppets moved along the track, events, attacks routed to the target's owner, bots taken over when someone leaves, host decides the end. `Race.mine(r)` says whether this browser flies a ship; `Race.attack()` is the only way to hurt another ship.
 - `src/controllers/`: touch and gamepad.
 - `textures/` is used by LOW and MID quality, `textures.full/` by HIGH and VERY HIGH. `collision.png` and `height.png` drive the physics, so they are not just art.
 - `libs/`: three.js r50dev, minified, plus trimmed post-processing.
@@ -53,14 +56,23 @@ Run from this folder and open http://127.0.0.1:8000. Controls are in `README.md`
 - 2026-12-18: Second map, Nightfall: neon city, about 50 s a lap against 65 for Cityscape. Fully generated, so it adds no downloads and no third-party credits. Ghosts are kept per map and links carry the map name; the Daily alternates maps by day.
 - 2026-12-18: Shadows are off in Nightfall (`light.shadows`): they made blocky patterns on its flat road.
 - 2026-12-18: Third map, Caldera: a double spiral up and down a volcano, about 55 s a lap, with lava vents as its own hazard. Also fully generated.
+- 2026-12-21: Built for CrazyGames: ships with powers, Volts and upgrades, style combo, bounty, payback, pickup fusion, sabotage, boss, missions, chest, streaks, emojis, slow motion, and a first visit that goes straight into a race. Rivals is 2 laps, was 3.
+- 2026-12-21: Ghost Trial and Daily use standard ships, so upgrades can't buy a record. Everywhere else rivals are upgraded about as far as the player.
+- 2026-12-21: Difficulty adapts (`Save.adapt`): a simulated average driver came last almost every race before it, and finishes anywhere from 1st to 6th with it.
+- 2026-12-21: Emojis only, no typed chat: free text would need moderation. Only bots answer until there is multiplayer.
+- 2026-12-21: E is now the ship power and Q fuses; they were spare air brake keys.
+- 2026-12-21: On localhost the game runs in demo mode (`Save.demo`): endless Volts, ships reset on refresh, no training race, separate record. `?demo=0` plays it normally. Off by itself on any other address.
+- 2026-12-22: Multiplayer is peer to peer (PeerJS, free public broker) so the site stays static on Vercel with no server or cost. Each browser flies its own ship and judges hits on it; the host flies bots and the boss, calls knockouts and the end. Standard ship stats in rooms. Room link `#room=<6 letters>`. If the self-hosted route is ever needed, run a PeerServer and TURN and pass them to `new Peer()` in `Net.js`.
+- 2026-12-22: Games are torn down in the page (`Game.dispose`, listeners on an AbortController, `EffectComposer.fresh`) so the room connection survives between races.
 
 ## Status
-2026-12-18: The gameplay additions, Nightfall and Caldera are committed. The user likes the maps; balance notes from playing are still to come. No remote yet. Nightfall and Caldera: all quality levels, and full races in Rivals, Sky Collapse and Ghost Trial, checked in headless Chromium. QA done in Chromium: every mode, all four quality levels (60 fps at 1280x720), real keyboard input, emulated phone layouts and touch, window resize, ghost links, race-again (no memory growth), plus simulated full races at 30-144 fps. Not tested: Safari, Firefox, a real phone or a real gamepad. Original backup: `MyGames/backups/HexGL-original-2026-12-14.tar.gz`.
+2026-12-21: The CrazyGames features are UNCOMMITTED until the user has tested them. Checked in headless Chromium: first visit, hangar, all five powers, boss, fusion, sabotage, payouts, damaged saves, races in every mode, layouts from 390x844 to 1366x768, 60 fps at 1280x720. Not tested by hand, nor on Safari, Firefox, a phone or a gamepad. 2026-12-22: Multiplayer built, also UNCOMMITTED; checked with 2 to 3 headless browsers through the real PeerJS service: lobby, all three modes, attacks, swap, mines, emojis, leaving, host leaving, back to the room and race again, 0 errors. Not yet tried by real people on separate networks. No git remote. Original backup: `MyGames/backups/HexGL-original-2026-12-14.tar.gz`.
 
 ## Next
-- Idea: more maps with TrackBuilder.
-- Tune with the user's feedback from playing.
-- Later: online leaderboard, live rooms. Both need a server, so ask before anything that costs money.
-- Settle the non-commercial question before publishing.
-- Test on a real phone and gamepad.
-- `css/title.png` is a render of the ship; redo it if the ship changes. The loader reads three.js JSON (format 3.1), so new models need converting.
+- Tune with the user's feedback: prices, power strength, boss health (`Boss.reset`).
+- Before CrazyGames: add their SDK (saves, ads, gameplay events), and drop the link on the company logo in that build, since they don't allow cross-promotion.
+- Rewrite or clear the files marked non-commercial (`THIRD-PARTY-NOTICES.txt`) before earning money.
+- New title art and store covers showing the ships and the boss.
+- Live test of rooms on Vercel with real players; watch for connection failures on strict networks (would need a TURN service).
+- Later: online leaderboard. Needs a server, so ask before anything that costs money.
+- `css/title.png` is a render of the ship; redo it if the ship changes. Ship files are three.js JSON (format 3.1), so new models need converting.

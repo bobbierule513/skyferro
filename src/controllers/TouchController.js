@@ -7,7 +7,7 @@ racer.controllers = racer.controllers || {};
  * @param {number} stickMargin width in px of the stick area, from the left
  * @param {Function} buttonCallback called with (pressed, touch, event) for non-stick touches
  */
-racer.controllers.TouchController = function(dom, stickMargin, buttonCallback)
+racer.controllers.TouchController = function(dom, stickMargin, buttonCallback, signal)
 {
 	this.stickMargin = stickMargin;
 	this.buttonCallback = buttonCallback;
@@ -18,9 +18,9 @@ racer.controllers.TouchController = function(dom, stickMargin, buttonCallback)
 	this.stickVector = {x: 0, y: 0};
 
 	// Not passive: touchMove calls preventDefault to stop the page scrolling.
-	dom.addEventListener('touchstart', this.touchStart.bind(this), false);
-	dom.addEventListener('touchmove', this.touchMove.bind(this), {passive: false});
-	dom.addEventListener('touchend', this.touchEnd.bind(this), false);
+	dom.addEventListener('touchstart', this.touchStart.bind(this), {signal: signal});
+	dom.addEventListener('touchmove', this.touchMove.bind(this), {passive: false, signal: signal});
+	dom.addEventListener('touchend', this.touchEnd.bind(this), {signal: signal});
 }
 
 racer.controllers.TouchController.isCompatible = function()

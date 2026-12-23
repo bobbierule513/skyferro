@@ -34,7 +34,12 @@ racer.controllers.GamepadController.prototype.updateAvailable = function()
 	this.ltrigger = pressed(6);
 	this.rtrigger = pressed(7);
 	this.boost = pressed(1);
-	this.item = pressed(2);
+	// These act once per press, not for as long as they are held
+	var was = this.held || {}, now = {item: pressed(2), power: pressed(3), fuse: pressed(4)};
+	this.item = now.item && !was.item;
+	this.power = now.power && !was.power;
+	this.fuse = now.fuse && !was.fuse;
+	this.held = now;
 	this.select = pressed(8);
 
 	this.buttonPressCallback(this);

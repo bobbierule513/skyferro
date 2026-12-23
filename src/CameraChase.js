@@ -11,6 +11,10 @@ racer.CameraChase = function(opts)
 	this.camera = opts.camera;
 	this.fov = this.camera.fov;
 	this.kick = 0;
+	this.focus = null;
+	this.glance = 0;
+	this.point = new THREE.Vector3();
+	this.reach = new THREE.Vector3();
 	this.targetObject = opts.target;
 	this.cameraCube = opts.cameraCube == undefined ? null : opts.cameraCube;
 
@@ -35,11 +39,21 @@ racer.CameraChase.prototype.update = function(dt, ratio, burst)
 	this.target.y += -this.up.y + this.yoffset;
 	this.camera.position.copy(this.target);
 	
-	this.camera.lookAt(this.dir.normalize().multiplyScalar(this.viewOffset).addSelf(this.targetObject.position));
+	this.dir.normalize().multiplyScalar(this.viewOffset).addSelf(this.targetObject.position);
+
+	// Glance towards something worth seeing, but never away from the road
+	this.glance += ((this.focus ? 0.22 : 0) - this.glance) * 0.14;
+	if(this.focus) this.point.copy(this.focus);
+	if(this.glance > 0.01)
+	{
+		this.reach.sub(this.point, this.camera.position);
+		if(this.reach.length() < 260) this.dir.lerpSelf(this.point, this.glance);
+	}
+	this.camera.lookAt(this.dir);
 
 	// Widen the view while boosting
 	this.kick += ((burst || 0) - this.kick) * Math.min(1, 0.12*dt);
-	this.camera.fov = this.fov + 14 * this.kick;
+	this.camera.fov = this.fov + 14 * this.kick - 26 * this.glance;
 	this.camera.updateProjectionMatrix();
 
 	if(this.cameraCube != null)

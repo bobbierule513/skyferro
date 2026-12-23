@@ -106,7 +106,9 @@ racer.ShipControls = function(ctx, opts)
 		ltrigger: false,
 		rtrigger: false,
 		boost: false,
-		item: false
+		item: false,
+		power: false,
+		fuse: false
 	};
 
 	this.touchController = null;
@@ -119,13 +121,21 @@ racer.ShipControls.KEYS = {
 	ArrowUp: 'forward',
 	ArrowLeft: 'left',
 	ArrowRight: 'right',
-	KeyQ: 'ltrigger',
+	KeyQ: 'fuse',
 	KeyA: 'ltrigger',
-	KeyE: 'rtrigger',
+	KeyE: 'power',
 	KeyD: 'rtrigger',
 	Space: 'boost',
 	KeyW: 'item'
 };
+
+// Done once per press. They stay set until the race has seen them, so a quick tap is never lost
+racer.ShipControls.ONCE = {item: true, power: true, fuse: true};
+
+racer.ShipControls.prototype.press = function(name, down)
+{
+	if(down || !racer.ShipControls.ONCE[name]) this.key[name] = down;
+}
 
 racer.ShipControls.prototype.listen = function(ctx)
 {
@@ -134,7 +144,7 @@ racer.ShipControls.prototype.listen = function(ctx)
 	if(ctx.controlType == 1 && racer.controllers.TouchController.isCompatible())
 	{
 		// The left half is a steering stick. Thrust is automatic; the rest are on-screen buttons.
-		this.touchController = new racer.controllers.TouchController(dom, window.innerWidth / 2, function(){});
+		this.touchController = new racer.controllers.TouchController(dom, window.innerWidth / 2, function(){}, ctx.signal);
 	}
 	else if(ctx.controlType == 2 && racer.controllers.GamepadController.isCompatible())
 	{
@@ -145,7 +155,9 @@ racer.ShipControls.prototype.listen = function(ctx)
 			self.key.ltrigger = pad.ltrigger;
 			self.key.rtrigger = pad.rtrigger;
 			self.key.boost = pad.boost;
-			self.key.item = pad.item;
+			self.press('item', pad.item);
+			self.press('power', pad.power);
+			self.press('fuse', pad.fuse);
 		});
 	}
 
@@ -153,13 +165,13 @@ racer.ShipControls.prototype.listen = function(ctx)
 	{
 		var name = racer.ShipControls.KEYS[event.code];
 		if(!name || event.metaKey || event.ctrlKey || event.altKey) return; // leave browser shortcuts alone
-		if(!(event.repeat && name == 'item')) self.key[name] = down; // holding W must not fire the next pickup too
+		if(!(event.repeat && racer.ShipControls.ONCE[name])) self.press(name, down); // holding W must not fire the next pickup too
 		event.preventDefault(); // stop Space and the arrows scrolling the page
 	}
 
-	dom.addEventListener('keydown', function(event) { set(event, true); }, false);
-	dom.addEventListener('keyup', function(event) { set(event, false); }, false);
-	window.addEventListener('blur', function() { self.releaseKeys(); }, false);
+	dom.addEventListener('keydown', function(event) { set(event, true); }, {signal: ctx.signal});
+	dom.addEventListener('keyup', function(event) { set(event, false); }, {signal: ctx.signal});
+	window.addEventListener('blur', function() { self.releaseKeys(); }, {signal: ctx.signal});
 }
 
 racer.ShipControls.prototype.releaseKeys = function()
@@ -429,6 +441,7 @@ racer.ShipControls.prototype.collisionCheck = function(dt)
 		this.damage(sr * sr * 0.55 * this.shieldDamage);
 		this.sound('play', 'crash');
 		this.wallWait = 14;
+		if(this.onWall) this.onWall();
 	}
 
 	// Compare both sides to see where the wall is

@@ -240,24 +240,54 @@ racer.LivingTrack.prototype.reset = function()
 	this.clock = 0;
 	this.openBridge(false);
 	for(var i = 0; i < this.bridge.meshes.length; i++) this.bridge.meshes[i].visible = false;
-	for(i = 0; i < this.sections.length; i++)
-	{
-		var s = this.sections[i];
-		s.mesh.position.copy(s.home);
-		s.mesh.rotation.set(0, 0, 0);
-		s.mesh.visible = true;
-		s.warning.visible = s.edge.visible = false;
-		if(s.trim) s.trim.visible = true;
-	}
+	for(i = 0; i < this.sections.length; i++) this.mend(this.sections[i]);
 }
 
-/** Starts the final-lap changes. */
+/** Puts a section back. */
+racer.LivingTrack.prototype.mend = function(s)
+{
+	s.state = 'calm';
+	s.clock = 0;
+	s.until = 0; // frames until it is rebuilt; 0 stays broken
+	s.owner = null;
+	s.mesh.position.copy(s.home);
+	s.mesh.rotation.set(0, 0, 0);
+	s.mesh.visible = true;
+	s.warning.visible = s.edge.visible = false;
+	if(s.trim) s.trim.visible = true;
+}
+
+/** Starts the final-lap changes: everything breaks for good and the bridge opens. */
 racer.LivingTrack.prototype.trigger = function()
 {
 	if(this.state != 'calm') return;
 	this.state = 'warning';
-	this.clock = 0;
 	this.openBridge(true);
+	for(var i = 0; i < this.sections.length; i++)
+	{
+		var s = this.sections[i];
+		s.until = 0;
+		if(s.state == 'calm') { s.state = 'warning'; s.clock = 0; s.wait = this.warningTime; }
+	}
+}
+
+/** Drops one section early for a while. Returns false when it is already going. */
+racer.LivingTrack.prototype.sabotage = function(section, owner)
+{
+	if(section.state != 'calm') return false;
+	section.state = 'warning';
+	section.clock = 0;
+	section.wait = 55;
+	section.until = 620;
+	section.owner = owner;
+	return true;
+}
+
+/** Breaks everything at once, for races that start that way. */
+racer.LivingTrack.prototype.rush = function()
+{
+	this.trigger();
+	for(var i = 0; i < this.sections.length; i++) this.sections[i].wait = 0;
 }
 
 racer.LivingTrack.prototype.update = function(dt)
@@ -266,53 +296,56 @@ racer.LivingTrack.prototype.update = function(dt)
 
 	var pulse = 0.5 + 0.5 * Math.sin(this.clock * 0.09), i;
 	for(i = 0; i < this.stripMeshes.length; i++) this.stripMeshes[i].material.opacity = 0.25 + 0.3 * pulse;
-	if(this.state == 'calm') return;
-
-	this.bridge.meshes[3].material.opacity = 0.25 + 0.6 * pulse;
-
-	if(this.state == 'warning' && this.clock > this.warningTime)
-	{
-		this.state = 'broken';
-		this.clock = 0;
-	}
+	if(this.bridge.open) this.bridge.meshes[3].material.opacity = 0.25 + 0.6 * pulse;
 
 	for(i = 0; i < this.sections.length; i++)
 	{
 		var s = this.sections[i];
-		s.warning.visible = this.state == 'warning';
+		if(s.state == 'calm') continue;
+		s.clock += dt;
+
+		if(s.state == 'warning' && s.clock > s.wait)
+		{
+			s.state = 'broken';
+			s.clock = 0;
+			if(this.state == 'warning') this.state = 'broken';
+		}
+		s.warning.visible = s.state == 'warning';
 		s.warning.material.opacity = Math.sin(this.clock * 0.3) > 0 ? 0.6 : 0.15;
 		s.edge.visible = true;
-		if(s.trim) s.trim.visible = this.state != 'broken'; // lights a track put on the section
+		if(s.trim) s.trim.visible = s.state != 'broken'; // lights a track put on the section
 
-		if(this.state == 'broken' && s.mesh.visible)
+		if(s.state != 'broken') continue;
+		if(s.mesh.visible)
 		{
-			s.mesh.position.y -= this.clock * 0.09 * dt;
+			s.mesh.position.y -= s.clock * 0.09 * dt;
 			s.mesh.rotation.x += 0.0025 * dt * (i % 2 ? 1 : -1);
 			s.mesh.rotation.z += 0.004 * dt * s.side;
-			if(this.clock > 500) s.mesh.visible = false;
+			if(s.clock > 500) s.mesh.visible = false;
 		}
+		if(s.until && s.clock > s.until) this.mend(s);
 	}
 }
 
+/** The missing section under a place on the track, or null. */
 racer.LivingTrack.prototype.overHole = function(loc)
 {
-	if(this.state != 'broken' || loc.onBridge) return false;
+	if(loc.onBridge) return null;
 	for(var i = 0; i < this.sections.length; i++)
 	{
 		var s = this.sections[i];
-		if(loc.s > s.from && loc.s < s.to && loc.lat * s.side > 3) return true;
+		if(s.state == 'broken' && loc.s > s.from && loc.s < s.to && loc.lat * s.side > 3) return s;
 	}
-	return false;
+	return null;
 }
 
 /** Side to keep to (1 left, -1 right) when a section is gone or going just ahead; 0 when clear. */
 racer.LivingTrack.prototype.safeSide = function(s, lookAhead)
 {
-	if(this.state == 'calm') return 0;
 	for(var i = 0; i < this.sections.length; i++)
 	{
 		var sec = this.sections[i];
-		if(s > sec.from - lookAhead && s < sec.to + 2) return -sec.side;
+		if(sec.state != 'calm' && s > sec.from - lookAhead && s < sec.to + 2) return -sec.side;
 	}
 	return 0;
 }

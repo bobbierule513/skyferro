@@ -16,6 +16,8 @@ racer.Rival.prototype.reset = function()
 	this.boostTime = 0;
 	this.boostWait = 200 + Math.random() * 300;
 	this.shortcut = Math.random() < 0.4;
+	this.powerWait = 60 + Math.random() * 200;
+	this.mean = Math.random() < 0.35; // goes for the sabotage switches
 }
 
 racer.Rival.prototype.update = function(dt)
@@ -84,6 +86,20 @@ racer.Rival.prototype.update = function(dt)
 		if(d > 0 && d < 15 && Math.abs(lat - vent.lat) < 19) lat = vent.lat + (vent.lat > 0 || (vent.lat == 0 && loc.lat < 0) ? -22 : 22);
 	}
 
+	if(this.mean && race.switches.enabled) for(i = 0; i < race.switches.list.length; i++)
+	{
+		var w = race.switches.list[i];
+		d = path.delta(w.s, s);
+		if(d > 0 && d < 12 && w.section.state == 'calm') lat = w.lat;
+	}
+
+	// Out of the way of a laser
+	if(race.boss) for(i = 0; i < race.boss.lasers.length; i++)
+	{
+		var laser = race.boss.lasers[i];
+		if(laser.state != 'rest' && Math.abs(lat - laser.lat) < 13) lat = laser.lat + (loc.lat >= laser.lat ? 17 : -17);
+	}
+
 	var safe = race.living.safeSide(s, 22);
 	if(safe) lat = safe * 20;
 	lat = Math.max(-30, Math.min(30, lat));
@@ -110,6 +126,8 @@ racer.Rival.prototype.update = function(dt)
 	ship.key.rtrigger = error < -0.3;
 	ship.key.forward = Math.abs(error) < 0.75 || ship.speed < 3;
 
+	if(me.immune) { ship.key.boost = false; return; } // home already: just cruising
+
 	// Boost down the straights
 	var straight = Math.abs(path.bend(s, 26)) < 0.35 && Math.abs(error) < 0.12;
 	this.boostWait -= dt;
@@ -121,9 +139,21 @@ racer.Rival.prototype.update = function(dt)
 	}
 	ship.key.boost = this.boostTime > 0 && straight && ship.shield > 0.4;
 
+	// Use the ship's own power when it would do something
+	this.powerWait -= dt;
+	if(me.charge >= 1 && this.powerWait <= 0)
+	{
+		this.powerWait = 45;
+		var crowd = race.powers.near(me, 12, 4).length, power = racer.Ships.get(me.kind).power;
+		if(power == 'overdrive' ? crowd > 0 || Math.random() < 0.15 : power == 'shockwave' ? race.powers.near(me, 3, 3).length > 0 : power == 'ghost' ? crowd > 1 || safe != 0 : true)
+			if(Math.random() < 0.6) race.powers.use(me);
+	}
+
 	// Use the pickup
 	if(me.item)
 	{
+		if(me.item2 && me.itemWait < 60 && !this.decided) { this.decided = true; if(Math.random() < 0.5) race.items.fuse(me); }
+		if(!me.item2) this.decided = false;
 		me.itemWait -= dt;
 		if(me.itemWait <= 0 && !race.items.use(me)) me.itemWait = 60;
 	}
@@ -133,5 +163,11 @@ racer.Rival.prototype.update = function(dt)
 racer.Rival.prototype.pace = function(player)
 {
 	var gap = player ? player.total - this.me.total : 0;
-	return this.skill * (1 + Math.max(-0.15, Math.min(0.05, gap / 1100)));
+	if(this.race.link)
+	{
+		// Keep to the middle of the people racing
+		var people = this.race.racers.filter(function(r) { return r.human && !r.out; });
+		if(people.length) gap = people.reduce(function(n, r) { return n + r.total; }, 0) / people.length - this.me.total;
+	}
+	return this.skill * (1 + (this.race.sprint ? 0 : this.race.ease)) * (1 + Math.max(-0.15, Math.min(0.05, gap / 1100)));
 }
